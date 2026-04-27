@@ -137,10 +137,10 @@ export type TurnHistoryEntry = {
   playerAction: string;
   commandType: string;
   commandSource: AiCommandSource;
-  commandFallbackReason: string | null;
+  commandFallbackReason?: string | null;
   targetName: string | null;
   worldDirectorSource: AiWorldDirectorSource;
-  worldDirectorFallbackReason: string | null;
+  worldDirectorFallbackReason?: string | null;
   worldDirectorSummary: string;
   eventTitles: string[];
   relationChanges: TurnHistoryRelationChange[];

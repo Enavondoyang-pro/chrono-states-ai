@@ -108,6 +108,36 @@
   white-space: nowrap;
 }
 
+.turn-history-fallback {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 0 0 7px;
+  padding: 6px 7px;
+  border: 1px solid rgba(241, 212, 107, 0.24);
+  border-radius: 8px;
+  color: #ffe7a8;
+  background: rgba(218, 178, 96, 0.08);
+}
+
+.turn-history-fallback strong {
+  flex: 0 0 auto;
+  color: #f1d46b;
+  font-size: 9px;
+  line-height: 1.35;
+  text-transform: uppercase;
+}
+
+.turn-history-fallback span {
+  display: -webkit-box;
+  overflow: hidden;
+  color: #c9d1df;
+  font-size: 10px;
+  line-height: 1.35;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
 .turn-history-card p,
 .turn-history-empty {
   margin: 0;

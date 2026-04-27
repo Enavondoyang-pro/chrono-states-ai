@@ -288,11 +288,13 @@ function isTurnHistoryEntry(value: unknown): value is TurnHistoryEntry {
     isString(value.playerAction) &&
     isString(value.commandType) &&
     isAiSource(value.commandSource) &&
-    (value.commandFallbackReason === null ||
+    (value.commandFallbackReason === undefined ||
+      value.commandFallbackReason === null ||
       isString(value.commandFallbackReason)) &&
     (value.targetName === null || isString(value.targetName)) &&
     isAiSource(value.worldDirectorSource) &&
-    (value.worldDirectorFallbackReason === null ||
+    (value.worldDirectorFallbackReason === undefined ||
+      value.worldDirectorFallbackReason === null ||
       isString(value.worldDirectorFallbackReason)) &&
     isString(value.worldDirectorSummary) &&
     Array.isArray(value.eventTitles) &&

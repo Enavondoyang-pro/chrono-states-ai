@@ -29,39 +29,64 @@ export function TurnHistoryPanel({ turnHistory }: TurnHistoryPanelProps) {
         </p>
       ) : (
         <div className="turn-history-list">
-          {visibleHistory.map((entry) => (
-            <article className="turn-history-card" key={entry.id}>
-              <div className="turn-history-card-head">
-                <strong>
-                  Ход {entry.turn} · {entry.year}
-                </strong>
-                <span>{getCommandTypeLabel(entry.commandType)}</span>
-              </div>
+          {visibleHistory.map((entry) => {
+            const fallbackMessages = getFallbackMessages(entry);
 
-              <dl className="turn-history-meta">
-                <div>
-                  <dt>Цель</dt>
-                  <dd>{entry.targetName ?? "Без цели"}</dd>
+            return (
+              <article className="turn-history-card" key={entry.id}>
+                <div className="turn-history-card-head">
+                  <strong>
+                    Ход {entry.turn} · {entry.year}
+                  </strong>
+                  <span>{getCommandTypeLabel(entry.commandType)}</span>
                 </div>
 
-                <div>
-                  <dt>Command</dt>
-                  <dd>{getCommandSourceLabel(entry.commandSource)}</dd>
-                </div>
+                <dl className="turn-history-meta">
+                  <div>
+                    <dt>Цель</dt>
+                    <dd>{entry.targetName ?? "Без цели"}</dd>
+                  </div>
 
-                <div>
-                  <dt>Director</dt>
-                  <dd>{getWorldDirectorSourceLabel(entry.worldDirectorSource)}</dd>
-                </div>
-              </dl>
+                  <div>
+                    <dt>Command</dt>
+                    <dd>{getCommandSourceLabel(entry.commandSource)}</dd>
+                  </div>
 
-              <p>{entry.worldDirectorSummary}</p>
-            </article>
-          ))}
+                  <div>
+                    <dt>Director</dt>
+                    <dd>{getWorldDirectorSourceLabel(entry.worldDirectorSource)}</dd>
+                  </div>
+                </dl>
+
+                {fallbackMessages.length > 0 && (
+                  <div className="turn-history-fallback">
+                    <strong>Fallback</strong>
+                    <span>{fallbackMessages.join(" · ")}</span>
+                  </div>
+                )}
+
+                <p>{entry.worldDirectorSummary}</p>
+              </article>
+            );
+          })}
         </div>
       )}
     </section>
   );
+}
+
+function getFallbackMessages(entry: TurnHistoryEntry): string[] {
+  const messages: string[] = [];
+
+  if (entry.commandFallbackReason) {
+    messages.push(`Command: ${entry.commandFallbackReason}`);
+  }
+
+  if (entry.worldDirectorFallbackReason) {
+    messages.push(`Director: ${entry.worldDirectorFallbackReason}`);
+  }
+
+  return messages;
 }
 
 function getCommandSourceLabel(source: AiCommandSource): string {

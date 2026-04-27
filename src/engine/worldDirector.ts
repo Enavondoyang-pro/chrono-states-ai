@@ -1,5 +1,6 @@
 import type { GameCommand } from "./commands";
 import type {
+  AiWorldDirectorSource,
   CountryId,
   EventTone,
   GameEvent,
@@ -10,8 +11,6 @@ import type {
 const LM_STUDIO_API_BASE = "/lmstudio/v1";
 const REQUEST_TIMEOUT_MS = 180_000;
 
-type WorldDirectorSource = "lm-studio" | "local-rules";
-
 export type WorldDirectorRelationChange = {
   targetGeoId: string | null;
   targetCountryId: CountryId | null;
@@ -21,7 +20,7 @@ export type WorldDirectorRelationChange = {
 };
 
 export type WorldDirectorResult = {
-  source: WorldDirectorSource;
+  source: AiWorldDirectorSource;
   fallbackReason?: string;
   summary: string;
   events: GameEvent[];
@@ -255,6 +254,23 @@ function buildWorldDirectorUserPrompt(params: RunWorldDirectorParams): string {
     stability: country.stability,
   }));
 
+  const recentTurns = params.gameState.turnHistory.slice(0, 5).map((entry) => ({
+    turn: entry.turn,
+    year: entry.year,
+    target: entry.targetName,
+    commandType: entry.commandType,
+    commandSource: entry.commandSource,
+    commandFallback: Boolean(entry.commandFallbackReason),
+    directorSource: entry.worldDirectorSource,
+    directorFallback: Boolean(entry.worldDirectorFallbackReason),
+    summary: truncateForPrompt(entry.worldDirectorSummary, 180),
+    relationChanges: entry.relationChanges.slice(0, 3).map((change) => ({
+      target: change.targetName,
+      delta: change.delta,
+      reason: truncateForPrompt(change.reason, 120),
+    })),
+  }));
+
   return JSON.stringify(
     {
       task: "Create world reaction for this strategy game command.",
@@ -283,10 +299,13 @@ function buildWorldDirectorUserPrompt(params: RunWorldDirectorParams): string {
       },
       selectedTarget,
       coreCountries,
+      recentTurns,
       rules: [
         "Return only JSON.",
         "Do not directly rewrite the whole world.",
         "Events must be plausible and short.",
+        "Use recentTurns as short-term campaign memory and avoid contradicting it.",
+        "Escalate or de-escalate consistently with repeated recent actions.",
         "Relation changes are recommendations only.",
         "For non-core countries use targetCountryId null and targetGeoId if known.",
         "Core country ids allowed: russia, germany, france, britain, austria, ottoman.",
@@ -364,6 +383,16 @@ function buildWorldDirectorJsonSchema() {
     },
     required: ["summary", "events", "relationChanges"],
   };
+}
+
+function truncateForPrompt(value: string, maxLength: number): string {
+  const normalizedValue = value.replace(/\s+/g, " ").trim();
+
+  if (normalizedValue.length <= maxLength) {
+    return normalizedValue;
+  }
+
+  return `${normalizedValue.slice(0, maxLength - 3).trim()}...`;
 }
 
 function normalizeWorldDirectorResult(
