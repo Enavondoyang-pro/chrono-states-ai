@@ -1,8 +1,13 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import "./App.css";
 import { AiStatusPanel } from "./components/AiStatusPanel";
 import { CountrySearchPanel } from "./components/CountrySearchPanel";
 import { SelectedCountryPanel } from "./components/SelectedCountryPanel";
+import {
+  clearSavedGameState,
+  loadGameState,
+  saveGameState,
+} from "./engine/saveGame";
 import {
   WorldMap,
   type MapLayerMode,
@@ -21,13 +26,19 @@ import {
 import type { MapCountrySelection } from "./types/game";
 
 function App() {
-  const [gameState, setGameState] = useState(createInitialGameState);
+  const [gameState, setGameState] = useState(() => {
+    return loadGameState() ?? createInitialGameState();
+  });
   const [playerAction, setPlayerAction] = useState("");
   const [mapLayerMode, setMapLayerMode] =
     useState<MapLayerMode>("political");
   const [isProcessingTurn, setIsProcessingTurn] = useState(false);
   const [selectedMapCountry, setSelectedMapCountry] =
     useState<MapCountrySelection | null>(null);
+
+  useEffect(() => {
+    saveGameState(gameState);
+  }, [gameState]);
 
   const playerCountry = useMemo(() => {
     return getPlayerCountry(gameState);
@@ -146,6 +157,17 @@ function App() {
     setPlayerAction(example);
   }
 
+  function handleResetGame() {
+    if (isProcessingTurn) {
+      return;
+    }
+
+    clearSavedGameState();
+    setGameState(createInitialGameState());
+    setPlayerAction("");
+    setSelectedMapCountry(null);
+  }
+
   return (
     <main className="game-shell">
       <header className="top-bar">
@@ -174,6 +196,14 @@ function App() {
         <section className="turn-box">
           <strong>{gameState.year} год</strong>
           <span>Ход {gameState.turn}</span>
+          <button
+            className="reset-game-button"
+            type="button"
+            onClick={handleResetGame}
+            disabled={isProcessingTurn}
+          >
+            Новая партия
+          </button>
         </section>
       </header>
 

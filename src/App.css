@@ -137,6 +137,7 @@ button:disabled {
 
 .turn-box {
   display: grid;
+  gap: 4px;
   place-items: center;
   padding: 10px;
   border: 1px solid rgba(218, 178, 96, 0.45);
@@ -152,6 +153,19 @@ button:disabled {
 .turn-box span {
   color: #c9d1df;
   font-size: 12px;
+}
+
+.reset-game-button {
+  width: 100%;
+  max-width: 104px;
+  padding: 5px 7px;
+  border-radius: 999px;
+  color: #ffe7a8;
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 1.1;
+  background:
+    linear-gradient(180deg, rgba(38, 55, 74, 0.96), rgba(12, 22, 34, 0.96));
 }
 
 .main-grid {
