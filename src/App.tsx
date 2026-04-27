@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import "./App.css";
+import { AiStatusPanel } from "./components/AiStatusPanel";
 import { CountrySearchPanel } from "./components/CountrySearchPanel";
 import { SelectedCountryPanel } from "./components/SelectedCountryPanel";
 import {
@@ -344,6 +345,8 @@ function App() {
             selectedCountry={selectedCountryForPanel}
             onSelectCountry={setSelectedMapCountry}
           />
+
+          <AiStatusPanel aiDiagnostics={gameState.aiDiagnostics} />
 
           <h2>Реакции и события</h2>
 

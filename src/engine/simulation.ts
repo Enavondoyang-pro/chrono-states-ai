@@ -21,6 +21,7 @@ import type {
   GameEvent,
   GameState,
   MapCountrySelection,
+  AiDiagnostics,
   WorldCountryDynamicState,
 } from "../types/game";
 
@@ -44,6 +45,10 @@ export function createInitialGameState(): GameState {
     playerCountryId: "russia",
     countries: structuredClone(initialCountries),
     worldDiplomacy: {},
+    aiDiagnostics: {
+      lastCommand: null,
+      lastWorldDirector: null,
+    },
     events: structuredClone(initialEvents),
   };
 }
@@ -131,6 +136,10 @@ export async function processTurn(
 
     return {
       ...currentState,
+      aiDiagnostics: {
+        ...currentState.aiDiagnostics,
+        lastCommand: createCommandDiagnostics(command, currentState.turn),
+      },
       events: [...warningEvents, ...currentState.events],
     };
   }
@@ -191,6 +200,13 @@ export async function processTurn(
     year: nextYear,
     countries: countriesAfterDirector,
     worldDiplomacy: worldDiplomacyAfterDirector,
+    aiDiagnostics: {
+      lastCommand: createCommandDiagnostics(command, nextTurn),
+      lastWorldDirector: createWorldDirectorDiagnostics(
+        worldDirectorResult,
+        nextTurn
+      ),
+    },
     events: [
       ...commandEvents,
       ...worldDirectorResult.events,
@@ -720,6 +736,28 @@ function createTurnEvents(params: {
 
 function commandHasTarget(command: GameCommand): boolean {
   return Boolean(command.targetGeoId || command.targetCountryId || command.targetName);
+}
+
+function createCommandDiagnostics(
+  command: GameCommand,
+  turn: number
+): NonNullable<AiDiagnostics["lastCommand"]> {
+  return {
+    turn,
+    source: command.source,
+    fallbackReason: command.fallbackReason ?? null,
+  };
+}
+
+function createWorldDirectorDiagnostics(
+  worldDirectorResult: Awaited<ReturnType<typeof runWorldDirectorWithFallback>>,
+  turn: number
+): NonNullable<AiDiagnostics["lastWorldDirector"]> {
+  return {
+    turn,
+    source: worldDirectorResult.source,
+    fallbackReason: worldDirectorResult.fallbackReason ?? null,
+  };
 }
 
 function getStatusFromRelation(relation: number): DiplomaticStatus {

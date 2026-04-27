@@ -1,0 +1,138 @@
+.ai-status-panel {
+  margin-bottom: 14px;
+  padding: 12px;
+  border: 1px solid rgba(218, 178, 96, 0.28);
+  border-radius: 14px;
+  background:
+    radial-gradient(circle at top right, rgba(218, 178, 96, 0.13), transparent 44%),
+    rgba(11, 19, 30, 0.88);
+}
+
+.ai-status-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.ai-status-header span {
+  display: block;
+  color: #9da8ba;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.9px;
+}
+
+.ai-status-header h2 {
+  margin: 4px 0 0;
+  color: #e8c779;
+  font-size: 18px;
+}
+
+.ai-status-header strong {
+  min-width: 58px;
+  padding: 5px 8px;
+  border: 1px solid rgba(218, 178, 96, 0.28);
+  border-radius: 999px;
+  color: #e8c779;
+  font-size: 11px;
+  text-align: center;
+  background: rgba(218, 178, 96, 0.08);
+}
+
+.ai-status-grid {
+  display: grid;
+  gap: 8px;
+}
+
+.ai-status-block {
+  padding: 10px;
+  border: 1px solid rgba(105, 127, 155, 0.22);
+  border-radius: 12px;
+  background: rgba(6, 12, 20, 0.54);
+}
+
+.ai-status-block-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.ai-status-block h3 {
+  margin: 0;
+  color: #edf3ff;
+  font-size: 13px;
+}
+
+.ai-status-pill {
+  flex: 0 0 auto;
+  padding: 4px 7px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 900;
+}
+
+.ai-status-source-lm {
+  color: #dfffe4;
+  background: rgba(82, 179, 97, 0.3);
+}
+
+.ai-status-source-local {
+  color: #ffe7a8;
+  background: rgba(232, 199, 121, 0.18);
+}
+
+.ai-status-idle {
+  color: #dce6f5;
+  background: rgba(105, 127, 155, 0.25);
+}
+
+.ai-status-list {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 7px;
+  margin: 0;
+}
+
+.ai-status-list div {
+  padding: 7px;
+  border: 1px solid rgba(105, 127, 155, 0.16);
+  border-radius: 9px;
+  background: rgba(14, 25, 39, 0.58);
+}
+
+.ai-status-list dt {
+  color: #9da8ba;
+  font-size: 10px;
+}
+
+.ai-status-list dd {
+  margin: 3px 0 0;
+  color: #edf3ff;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.ai-status-fallback,
+.ai-status-muted,
+.ai-status-empty {
+  margin: 8px 0 0;
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+.ai-status-fallback {
+  padding: 8px;
+  border-left: 3px solid #f1d46b;
+  border-radius: 8px;
+  color: #ffe7a8;
+  background: rgba(218, 178, 96, 0.08);
+}
+
+.ai-status-muted,
+.ai-status-empty {
+  color: #7f8b9d;
+}

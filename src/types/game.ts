@@ -109,12 +109,28 @@ export type GameEvent = {
   tone: EventTone;
 };
 
+export type AiCommandSource = "lm-studio" | "local-rules";
+
+export type AiWorldDirectorSource = "lm-studio" | "local-rules";
+
+export type AiDiagnosticsEntry<TSource extends string> = {
+  turn: number;
+  source: TSource;
+  fallbackReason: string | null;
+};
+
+export type AiDiagnostics = {
+  lastCommand: AiDiagnosticsEntry<AiCommandSource> | null;
+  lastWorldDirector: AiDiagnosticsEntry<AiWorldDirectorSource> | null;
+};
+
 export type GameState = {
   turn: number;
   year: number;
   playerCountryId: CountryId;
   countries: Country[];
   worldDiplomacy: Record<string, WorldCountryDynamicState>;
+  aiDiagnostics: AiDiagnostics;
   events: GameEvent[];
 };
 
