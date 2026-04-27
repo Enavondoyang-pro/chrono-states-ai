@@ -1,0 +1,308 @@
+.world-map-shell {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  min-height: 620px;
+  background:
+    radial-gradient(circle at 50% 30%, rgba(59, 91, 128, 0.45), transparent 42%),
+    linear-gradient(135deg, #0c2333, #08141f);
+}
+
+.world-map-header {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  align-items: center;
+  padding: 12px 14px;
+  border-bottom: 1px solid rgba(218, 178, 96, 0.22);
+  background: rgba(6, 11, 18, 0.45);
+}
+
+.world-map-header h2 {
+  margin: 0;
+  color: #e8c779;
+  font-size: 17px;
+}
+
+.world-map-header p {
+  margin: 4px 0 0;
+  color: #9da8ba;
+  font-size: 12px;
+}
+
+.world-map-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: flex-end;
+}
+
+.legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #c9d1df;
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.legend-item::before {
+  content: "";
+  width: 10px;
+  height: 10px;
+  border-radius: 999px;
+  display: inline-block;
+}
+
+.legend-player::before {
+  background: #86a961;
+  border: 1px solid #f1d46b;
+}
+
+.legend-war::before {
+  background: #7f1d1d;
+  border: 1px solid #ff4545;
+}
+
+.legend-known::before {
+  background: #557fb9;
+  border: 1px solid rgba(255, 226, 157, 0.75);
+}
+
+.legend-neutral::before {
+  background: #1a2634;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.world-map-canvas {
+  position: relative;
+  min-height: 570px;
+  overflow: hidden;
+  cursor: grab;
+  background:
+    linear-gradient(rgba(255, 255, 255, 0.025) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.025) 1px, transparent 1px),
+    radial-gradient(circle at center, rgba(28, 65, 92, 0.92), #07131d 74%);
+  background-size: 42px 42px, 42px 42px, auto;
+}
+
+.world-map-canvas:active {
+  cursor: grabbing;
+}
+
+.world-map-canvas svg {
+  width: 100%;
+  height: 100%;
+  min-height: 570px;
+  display: block;
+}
+
+.map-ocean {
+  fill: #092236;
+}
+
+.world-country {
+  transition:
+    fill 0.16s ease,
+    stroke 0.16s ease,
+    stroke-width 0.16s ease,
+    filter 0.16s ease,
+    opacity 0.16s ease;
+}
+
+.world-country:not(.world-country-known) {
+  opacity: 0.88;
+}
+
+.world-country-known {
+  opacity: 1;
+}
+
+.world-country-player {
+  filter:
+    drop-shadow(0 0 5px rgba(241, 212, 107, 0.45))
+    drop-shadow(0 0 12px rgba(127, 163, 90, 0.35));
+}
+
+.world-country-war {
+  filter:
+    drop-shadow(0 0 7px rgba(255, 45, 45, 0.85))
+    drop-shadow(0 0 16px rgba(255, 0, 0, 0.35));
+}
+
+.world-country:hover {
+  filter:
+    drop-shadow(0 0 6px rgba(232, 199, 121, 0.75))
+    drop-shadow(0 0 14px rgba(232, 199, 121, 0.35));
+}
+
+.map-marker-group {
+  pointer-events: none;
+}
+
+.map-marker {
+  fill: #f1d46b;
+  stroke: #1a1205;
+  stroke-width: 0.7px;
+}
+
+.map-marker-war {
+  fill: #ff5454;
+  stroke: #1a0505;
+}
+
+.map-country-label {
+  fill: rgba(225, 235, 248, 0.72);
+  font-weight: 700;
+  letter-spacing: 0.7px;
+  paint-order: stroke;
+  stroke: rgba(0, 0, 0, 0.82);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.map-country-label-known {
+  fill: rgba(255, 255, 255, 0.94);
+  font-weight: 900;
+  letter-spacing: 1.1px;
+}
+
+.map-country-label-war {
+  fill: #ffb1b1;
+  font-weight: 900;
+}
+
+.map-overlay {
+  position: absolute;
+  z-index: 4;
+  border: 1px solid rgba(218, 178, 96, 0.22);
+  border-radius: 12px;
+  background: rgba(5, 9, 15, 0.76);
+  backdrop-filter: blur(6px);
+  color: #c9d1df;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.25);
+}
+
+.map-date {
+  right: 14px;
+  top: 14px;
+  padding: 10px 12px;
+  text-align: right;
+}
+
+.map-date strong {
+  display: block;
+  color: #e8c779;
+  font-size: 18px;
+}
+
+.map-date span {
+  display: block;
+  margin-top: 3px;
+  color: #9da8ba;
+  font-size: 11px;
+}
+
+.selected-country-card {
+  left: 14px;
+  top: 14px;
+  width: 270px;
+  padding: 12px;
+}
+
+.selected-country-card span {
+  display: block;
+  color: #9da8ba;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+}
+
+.selected-country-card strong {
+  display: block;
+  margin-top: 4px;
+  color: #e8c779;
+  font-size: 18px;
+}
+
+.selected-country-card p {
+  margin: 8px 0 0;
+  color: #c9d1df;
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.selected-country-card small {
+  display: block;
+  margin-top: 8px;
+  color: #9da8ba;
+  font-size: 11px;
+}
+
+.map-help {
+  left: 14px;
+  bottom: 14px;
+  max-width: 420px;
+  padding: 10px 12px;
+  color: #9da8ba;
+  font-size: 12px;
+}
+
+.map-controls {
+  position: absolute;
+  right: 14px;
+  bottom: 14px;
+  z-index: 5;
+  display: flex;
+  gap: 6px;
+  padding: 6px;
+  border: 1px solid rgba(218, 178, 96, 0.24);
+  border-radius: 14px;
+  background: rgba(5, 9, 15, 0.78);
+  backdrop-filter: blur(6px);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+}
+
+.map-controls button {
+  min-width: 38px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  font-weight: 800;
+}
+
+.map-controls button:last-child {
+  min-width: 68px;
+}
+
+@media (max-width: 1100px) {
+  .world-map-shell {
+    min-height: 500px;
+  }
+
+  .world-map-header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .world-map-canvas {
+    min-height: 450px;
+  }
+
+  .world-map-canvas svg {
+    min-height: 450px;
+  }
+
+  .selected-country-card {
+    position: static;
+    width: auto;
+    margin: 10px;
+  }
+
+  .map-help {
+    display: none;
+  }
+}
+.world-country-selected {
+  filter:
+    drop-shadow(0 0 8px rgba(255, 255, 255, 0.7))
+    drop-shadow(0 0 18px rgba(232, 199, 121, 0.42));
+}

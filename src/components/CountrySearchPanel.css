@@ -1,0 +1,115 @@
+.country-search-panel {
+  margin-bottom: 14px;
+  padding: 12px;
+  border: 1px solid rgba(105, 127, 155, 0.24);
+  border-radius: 14px;
+  background:
+    radial-gradient(circle at top right, rgba(70, 125, 180, 0.11), transparent 42%),
+    rgba(9, 18, 30, 0.86);
+}
+
+.country-search-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.country-search-header span {
+  display: block;
+  color: #9da8ba;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.9px;
+}
+
+.country-search-header h2 {
+  margin: 4px 0 0;
+  color: #e8c779;
+  font-size: 18px;
+}
+
+.country-search-header strong {
+  min-width: 42px;
+  padding: 5px 8px;
+  border: 1px solid rgba(218, 178, 96, 0.28);
+  border-radius: 999px;
+  color: #e8c779;
+  font-size: 12px;
+  text-align: center;
+  background: rgba(218, 178, 96, 0.08);
+}
+
+.country-search-panel input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 9px 10px;
+  border: 1px solid rgba(105, 127, 155, 0.35);
+  border-radius: 10px;
+  color: #edf3ff;
+  background: rgba(3, 8, 14, 0.62);
+  outline: none;
+}
+
+.country-search-panel input:focus {
+  border-color: rgba(232, 199, 121, 0.7);
+  box-shadow: 0 0 0 2px rgba(232, 199, 121, 0.08);
+}
+
+.country-search-results {
+  display: grid;
+  gap: 6px;
+  max-height: 230px;
+  margin-top: 10px;
+  overflow: auto;
+  padding-right: 3px;
+}
+
+.country-search-row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 8px 9px;
+  border: 1px solid rgba(105, 127, 155, 0.18);
+  border-radius: 10px;
+  color: #dce6f5;
+  background: rgba(12, 24, 38, 0.72);
+  cursor: pointer;
+  text-align: left;
+}
+
+.country-search-row:hover {
+  border-color: rgba(218, 178, 96, 0.42);
+  background: rgba(23, 38, 56, 0.92);
+}
+
+.country-search-row-selected {
+  border-color: rgba(232, 199, 121, 0.72);
+  background: rgba(218, 178, 96, 0.14);
+}
+
+.country-search-row span {
+  overflow: hidden;
+  font-size: 12px;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.country-search-row small {
+  color: #9da8ba;
+  font-size: 10px;
+  font-weight: 800;
+}
+
+.country-search-empty {
+  margin: 0;
+  padding: 10px;
+  border: 1px dashed rgba(105, 127, 155, 0.3);
+  border-radius: 10px;
+  color: #9da8ba;
+  font-size: 12px;
+}

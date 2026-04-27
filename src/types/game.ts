@@ -1,0 +1,130 @@
+export type CountryId =
+  | "russia"
+  | "germany"
+  | "france"
+  | "britain"
+  | "austria"
+  | "ottoman";
+
+export type ActionCategory =
+  | "military"
+  | "economy"
+  | "diplomacy"
+  | "internal"
+  | "general";
+
+export type EventTone = "neutral" | "good" | "warning" | "danger";
+
+export type DiplomaticStatus =
+  | "player"
+  | "ally"
+  | "friendly"
+  | "neutral"
+  | "tense"
+  | "hostile"
+  | "war";
+
+export type WorldRegion =
+  | "europe"
+  | "asia"
+  | "africa"
+  | "north-america"
+  | "south-america"
+  | "oceania"
+  | "polar"
+  | "unknown";
+
+export type WorldCountryRole =
+  | "great-power"
+  | "regional-power"
+  | "minor-state"
+  | "small-state";
+
+export type RealWorldDataSource = "world-bank" | "generated-fallback";
+
+export type WorldCountryProfile = {
+  geoId: string;
+  name: string;
+  coordinates: [number, number];
+  region: WorldRegion;
+  role: WorldCountryRole;
+
+  population: number;
+  economy: number;
+  army: number;
+  industry: number;
+  stability: number;
+  diplomacy: number;
+
+  dataSource: RealWorldDataSource;
+  isGeneratedProfile: boolean;
+
+  realPopulationTotal: number | null;
+  realPopulationYear: number | null;
+
+  realGdpCurrentUsd: number | null;
+  realGdpYear: number | null;
+
+  realIndustryShareOfGdp: number | null;
+  realIndustryYear: number | null;
+
+  realMilitaryExpenditureUsd: number | null;
+  realMilitaryExpenditureYear: number | null;
+
+  realArmedForcesPersonnel: number | null;
+  realArmedForcesPersonnelYear: number | null;
+};
+
+export type Country = {
+  id: CountryId;
+  name: string;
+  shortName: string;
+  government: string;
+  leader: string;
+  mapClassName: string;
+
+  stability: number;
+  economy: number;
+  army: number;
+  diplomacy: number;
+  industry: number;
+  population: number;
+
+  relationToPlayer: number;
+  statusToPlayer: DiplomaticStatus;
+};
+
+export type WorldCountryDynamicState = {
+  geoId: string;
+  relationToPlayer: number;
+  statusToPlayer: DiplomaticStatus;
+  lastActionTurn: number | null;
+};
+
+export type GameEvent = {
+  id: string;
+  turn: number;
+  title: string;
+  text: string;
+  tone: EventTone;
+};
+
+export type GameState = {
+  turn: number;
+  year: number;
+  playerCountryId: CountryId;
+  countries: Country[];
+  worldDiplomacy: Record<string, WorldCountryDynamicState>;
+  events: GameEvent[];
+};
+
+export type MapCountrySelection = {
+  geoId: string;
+  name: string;
+  actionTargetName: string;
+  linkedCountryId: CountryId | null;
+  isPlayable: boolean;
+  relationToPlayer: number;
+  statusToPlayer: DiplomaticStatus;
+  profile: WorldCountryProfile;
+};
