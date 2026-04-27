@@ -1,0 +1,9 @@
+warning: in the working copy of 'src/App.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'src/engine/saveGame.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'src/engine/simulation.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'src/types/game.ts', LF will be replaced by CRLF the next time Git touches it
+ src/App.tsx              |  3 [32m++[m
+ src/engine/saveGame.ts   | 85 [32m+++++++++++++++++++++++++++++++++++++++++++++[m[31m---[m
+ src/engine/simulation.ts | 57 [32m+++++++++++++++++++++++++++++++[m[31m-[m
+ src/types/game.ts        | 23 [32m+++++++++++++[m
+ 4 files changed, 163 insertions(+), 5 deletions(-)

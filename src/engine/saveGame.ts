@@ -9,6 +9,8 @@ import type {
   EventTone,
   GameEvent,
   GameState,
+  TurnHistoryEntry,
+  TurnHistoryRelationChange,
   WorldCountryDynamicState,
 } from "../types/game";
 
@@ -18,7 +20,7 @@ const SAVE_STORAGE_KEY = "chrono-states-ai:save-game";
 
 type SavedGameEnvelope = {
   version: typeof SAVE_VERSION;
-  gameState: GameState;
+  gameState: unknown;
 };
 
 const validCountryIds: readonly CountryId[] = [
@@ -91,7 +93,7 @@ export function loadGameState(): GameState | null {
       return null;
     }
 
-    return parsedSave.gameState;
+    return normalizeGameState(parsedSave.gameState);
   } catch (error) {
     console.warn("Failed to load saved game state.", error);
     return null;
@@ -128,11 +130,30 @@ function isSavedGameEnvelope(value: unknown): value is SavedGameEnvelope {
   return (
     isRecord(value) &&
     value.version === SAVE_VERSION &&
-    isGameState(value.gameState)
+    "gameState" in value
   );
 }
 
-function isGameState(value: unknown): value is GameState {
+function normalizeGameState(value: unknown): GameState | null {
+  if (!isGameState(value)) {
+    return null;
+  }
+
+  const turnHistory = getTurnHistory(value);
+
+  if (!turnHistory) {
+    return null;
+  }
+
+  return {
+    ...value,
+    turnHistory,
+  };
+}
+
+function isGameState(value: unknown): value is Omit<GameState, "turnHistory"> & {
+  turnHistory?: unknown;
+} {
   if (!isRecord(value)) {
     return false;
   }
@@ -148,6 +169,22 @@ function isGameState(value: unknown): value is GameState {
     Array.isArray(value.events) &&
     value.events.every(isGameEvent)
   );
+}
+
+function getTurnHistory(value: { turnHistory?: unknown }): TurnHistoryEntry[] | null {
+  if (value.turnHistory === undefined) {
+    return [];
+  }
+
+  if (!Array.isArray(value.turnHistory)) {
+    return null;
+  }
+
+  if (!value.turnHistory.every(isTurnHistoryEntry)) {
+    return null;
+  }
+
+  return value.turnHistory.slice(0, 50);
 }
 
 function isCountry(value: unknown): value is Country {
@@ -236,6 +273,46 @@ function isGameEvent(value: unknown): value is GameEvent {
     isString(value.title) &&
     isString(value.text) &&
     isEventTone(value.tone)
+  );
+}
+
+function isTurnHistoryEntry(value: unknown): value is TurnHistoryEntry {
+  if (!isRecord(value)) {
+    return false;
+  }
+
+  return (
+    isString(value.id) &&
+    isFiniteNumber(value.turn) &&
+    isFiniteNumber(value.year) &&
+    isString(value.playerAction) &&
+    isString(value.commandType) &&
+    isAiSource(value.commandSource) &&
+    (value.commandFallbackReason === null ||
+      isString(value.commandFallbackReason)) &&
+    (value.targetName === null || isString(value.targetName)) &&
+    isAiSource(value.worldDirectorSource) &&
+    (value.worldDirectorFallbackReason === null ||
+      isString(value.worldDirectorFallbackReason)) &&
+    isString(value.worldDirectorSummary) &&
+    Array.isArray(value.eventTitles) &&
+    value.eventTitles.every(isString) &&
+    Array.isArray(value.relationChanges) &&
+    value.relationChanges.every(isTurnHistoryRelationChange)
+  );
+}
+
+function isTurnHistoryRelationChange(
+  value: unknown
+): value is TurnHistoryRelationChange {
+  if (!isRecord(value)) {
+    return false;
+  }
+
+  return (
+    isString(value.targetName) &&
+    isFiniteNumber(value.delta) &&
+    isString(value.reason)
   );
 }
 

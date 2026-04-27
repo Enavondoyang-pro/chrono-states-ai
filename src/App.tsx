@@ -3,6 +3,7 @@ import "./App.css";
 import { AiStatusPanel } from "./components/AiStatusPanel";
 import { CountrySearchPanel } from "./components/CountrySearchPanel";
 import { SelectedCountryPanel } from "./components/SelectedCountryPanel";
+import { TurnHistoryPanel } from "./components/TurnHistoryPanel";
 import {
   clearSavedGameState,
   loadGameState,
@@ -377,6 +378,8 @@ function App() {
           />
 
           <AiStatusPanel aiDiagnostics={gameState.aiDiagnostics} />
+
+          <TurnHistoryPanel turnHistory={gameState.turnHistory} />
 
           <h2>Реакции и события</h2>
 

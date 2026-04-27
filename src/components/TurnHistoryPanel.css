@@ -1,0 +1,132 @@
+.turn-history-panel {
+  margin-bottom: 14px;
+  padding: 12px;
+  border: 1px solid rgba(218, 178, 96, 0.24);
+  border-radius: 14px;
+  background:
+    radial-gradient(circle at top left, rgba(70, 125, 180, 0.1), transparent 44%),
+    rgba(9, 18, 30, 0.88);
+}
+
+.turn-history-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.turn-history-header span {
+  display: block;
+  color: #9da8ba;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.9px;
+}
+
+.turn-history-header h2 {
+  margin: 4px 0 0;
+  color: #e8c779;
+  font-size: 18px;
+}
+
+.turn-history-header strong {
+  min-width: 46px;
+  padding: 5px 8px;
+  border: 1px solid rgba(218, 178, 96, 0.28);
+  border-radius: 999px;
+  color: #e8c779;
+  font-size: 11px;
+  text-align: center;
+  background: rgba(218, 178, 96, 0.08);
+}
+
+.turn-history-list {
+  display: grid;
+  gap: 8px;
+}
+
+.turn-history-card {
+  padding: 10px;
+  border: 1px solid rgba(105, 127, 155, 0.2);
+  border-left: 3px solid rgba(232, 199, 121, 0.72);
+  border-radius: 11px;
+  background: rgba(7, 14, 23, 0.58);
+}
+
+.turn-history-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.turn-history-card-head strong {
+  color: #edf3ff;
+  font-size: 12px;
+}
+
+.turn-history-card-head span {
+  flex: 0 0 auto;
+  padding: 4px 7px;
+  border-radius: 999px;
+  color: #1b1304;
+  font-size: 10px;
+  font-weight: 900;
+  background: #e8c779;
+}
+
+.turn-history-meta {
+  display: grid;
+  grid-template-columns: 1fr 0.78fr 0.82fr;
+  gap: 6px;
+  margin: 0 0 8px;
+}
+
+.turn-history-meta div {
+  min-width: 0;
+  padding: 6px;
+  border: 1px solid rgba(105, 127, 155, 0.14);
+  border-radius: 8px;
+  background: rgba(14, 25, 39, 0.52);
+}
+
+.turn-history-meta dt {
+  color: #7f8b9d;
+  font-size: 9px;
+  text-transform: uppercase;
+}
+
+.turn-history-meta dd {
+  overflow: hidden;
+  margin: 3px 0 0;
+  color: #dce6f5;
+  font-size: 11px;
+  font-weight: 800;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.turn-history-card p,
+.turn-history-empty {
+  margin: 0;
+  color: #9da8ba;
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+.turn-history-card p {
+  display: -webkit-box;
+  overflow: hidden;
+  color: #c9d1df;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.turn-history-empty {
+  padding: 10px;
+  border: 1px dashed rgba(105, 127, 155, 0.28);
+  border-radius: 10px;
+  background: rgba(6, 12, 20, 0.42);
+}

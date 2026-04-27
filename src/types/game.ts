@@ -124,6 +124,28 @@ export type AiDiagnostics = {
   lastWorldDirector: AiDiagnosticsEntry<AiWorldDirectorSource> | null;
 };
 
+export type TurnHistoryRelationChange = {
+  targetName: string;
+  delta: number;
+  reason: string;
+};
+
+export type TurnHistoryEntry = {
+  id: string;
+  turn: number;
+  year: number;
+  playerAction: string;
+  commandType: string;
+  commandSource: AiCommandSource;
+  commandFallbackReason: string | null;
+  targetName: string | null;
+  worldDirectorSource: AiWorldDirectorSource;
+  worldDirectorFallbackReason: string | null;
+  worldDirectorSummary: string;
+  eventTitles: string[];
+  relationChanges: TurnHistoryRelationChange[];
+};
+
 export type GameState = {
   turn: number;
   year: number;
@@ -131,6 +153,7 @@ export type GameState = {
   countries: Country[];
   worldDiplomacy: Record<string, WorldCountryDynamicState>;
   aiDiagnostics: AiDiagnostics;
+  turnHistory: TurnHistoryEntry[];
   events: GameEvent[];
 };
 

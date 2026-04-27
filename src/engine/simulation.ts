@@ -22,6 +22,7 @@ import type {
   GameState,
   MapCountrySelection,
   AiDiagnostics,
+  TurnHistoryEntry,
   WorldCountryDynamicState,
 } from "../types/game";
 
@@ -36,7 +37,7 @@ const countryIdByGeoId: Record<string, CountryId> = {
   "792": "ottoman",
 };
 
-
+const TURN_HISTORY_LIMIT = 50;
 
 export function createInitialGameState(): GameState {
   return {
@@ -49,6 +50,7 @@ export function createInitialGameState(): GameState {
       lastCommand: null,
       lastWorldDirector: null,
     },
+    turnHistory: [],
     events: structuredClone(initialEvents),
   };
 }
@@ -193,6 +195,15 @@ export async function processTurn(
     command,
     countries: currentState.countries,
   });
+  const turnHistoryEntry = createTurnHistoryEntry({
+    turn: nextTurn,
+    year: nextYear,
+    playerAction,
+    command,
+    selectedTarget,
+    worldDirectorResult,
+    events: [...commandEvents, ...worldDirectorResult.events],
+  });
 
   return {
     ...currentState,
@@ -207,6 +218,10 @@ export async function processTurn(
         nextTurn
       ),
     },
+    turnHistory: [
+      turnHistoryEntry,
+      ...currentState.turnHistory,
+    ].slice(0, TURN_HISTORY_LIMIT),
     events: [
       ...commandEvents,
       ...worldDirectorResult.events,
@@ -757,6 +772,46 @@ function createWorldDirectorDiagnostics(
     turn,
     source: worldDirectorResult.source,
     fallbackReason: worldDirectorResult.fallbackReason ?? null,
+  };
+}
+
+function createTurnHistoryEntry(params: {
+  turn: number;
+  year: number;
+  playerAction: string;
+  command: GameCommand;
+  selectedTarget: MapCountrySelection | null;
+  worldDirectorResult: Awaited<ReturnType<typeof runWorldDirectorWithFallback>>;
+  events: GameEvent[];
+}): TurnHistoryEntry {
+  const {
+    turn,
+    year,
+    playerAction,
+    command,
+    selectedTarget,
+    worldDirectorResult,
+    events,
+  } = params;
+
+  return {
+    id: `turn-history-${turn}-${command.id}`,
+    turn,
+    year,
+    playerAction,
+    commandType: command.type,
+    commandSource: command.source,
+    commandFallbackReason: command.fallbackReason ?? null,
+    targetName: command.targetName ?? selectedTarget?.actionTargetName ?? null,
+    worldDirectorSource: worldDirectorResult.source,
+    worldDirectorFallbackReason: worldDirectorResult.fallbackReason ?? null,
+    worldDirectorSummary: worldDirectorResult.summary,
+    eventTitles: events.map((event) => event.title),
+    relationChanges: worldDirectorResult.relationChanges.map((change) => ({
+      targetName: change.targetName,
+      delta: change.delta,
+      reason: change.reason,
+    })),
   };
 }
 
