@@ -6,53 +6,38 @@ import {
   Marker,
   ZoomableGroup,
 } from "react-simple-maps";
-import { geoCentroid } from "d3-geo";
+import { geoCentroid, geoMercator, type GeoProjection } from "d3-geo";
+import {
+  getCoreCountryIdByGeoId,
+  getDisplayCountryName,
+  getMapCountryByGeoId,
+  normalizeMapGeoId,
+} from "../data/mapCountryRegistry";
+import { getMapModeDefinition } from "../data/mapModes";
+import { getCountryMapStyle } from "../engine/mapStyling";
 import { createWorldCountryProfile } from "../engine/worldProfile";
 import { getWorldDiplomacyState } from "../engine/simulation";
+import { MapLegend } from "./MapLegend";
 import type {
   Country,
-  CountryId,
-  DiplomaticStatus,
   GameState,
+  MapModeId,
   MapCountrySelection,
   WorldCountryProfile,
 } from "../types/game";
 import "./WorldMap.css";
 
-export type MapLayerMode = "political" | "relations" | "military" | "economy";
-
 const geoUrl =
   "https://cdn.jsdelivr.net/npm/world-atlas@2/countries-50m.json";
 
-const WORLD_COPY_WIDTH = 1000;
-const WORLD_COPY_OFFSETS = [-1, 0, 1];
-
-const mapGeoIdToCountryId: Record<string, CountryId> = {
-  "643": "russia",
-  "276": "germany",
-  "250": "france",
-  "826": "britain",
-  "040": "austria",
-  "792": "ottoman",
-};
-
-const countryColors: Record<CountryId, string> = {
-  russia: "#86a961",
-  germany: "#777873",
-  france: "#557fb9",
-  britain: "#b65d5b",
-  austria: "#bf9557",
-  ottoman: "#a95b49",
-};
-
-const knownCountryNames: Record<CountryId, string> = {
-  russia: "РОССИЯ",
-  germany: "ГЕРМАНИЯ",
-  france: "ФРАНЦИЯ",
-  britain: "ВЕЛИКОБРИТАНИЯ",
-  austria: "АВСТРИЯ",
-  ottoman: "ТУРЦИЯ",
-};
+const MAP_WIDTH = 1000;
+const MAP_HEIGHT = 520;
+const MAP_PROJECTION_SCALE = 155;
+const FALLBACK_WORLD_COPY_WIDTH = 974;
+const mapProjection = geoMercator()
+  .scale(MAP_PROJECTION_SCALE)
+  .translate([MAP_WIDTH / 2, MAP_HEIGHT / 2]);
+const computedWorldWidth = getProjectedWorldWidth(mapProjection);
 
 type MapPosition = {
   coordinates: [number, number];
@@ -70,7 +55,7 @@ type MapGeo = {
 type WorldMapProps = {
   gameState: GameState;
   selectedCountry: MapCountrySelection | null;
-  mapLayerMode: MapLayerMode;
+  activeMapMode: MapModeId;
   onSelectCountry: (country: MapCountrySelection) => void;
 };
 
@@ -82,15 +67,15 @@ const defaultMapPosition: MapPosition = {
 export function WorldMap({
   gameState,
   selectedCountry,
-  mapLayerMode,
+  activeMapMode,
   onSelectCountry,
 }: WorldMapProps) {
   const [mapPosition, setMapPosition] =
     useState<MapPosition>(defaultMapPosition);
+  const mapMode = getMapModeDefinition(activeMapMode);
 
   function getCountryByGeoId(geoId: unknown): Country | null {
-    const normalizedGeoId = normalizeGeoId(geoId);
-    const countryId = mapGeoIdToCountryId[normalizedGeoId];
+    const countryId = getCoreCountryIdByGeoId(geoId);
 
     if (!countryId) {
       return null;
@@ -133,7 +118,7 @@ export function WorldMap({
     geo: MapGeo,
     country: Country | null
   ): WorldCountryProfile {
-    const normalizedGeoId = normalizeGeoId(geo.id);
+    const normalizedGeoId = normalizeMapGeoId(geo.id);
     const coordinates = getSafeCentroid(geo);
     const fullCountryName = getCountryNameForData(geo, country);
 
@@ -146,7 +131,8 @@ export function WorldMap({
   }
 
   function selectCountry(geo: MapGeo, country: Country | null) {
-    const normalizedGeoId = normalizeGeoId(geo.id);
+    const normalizedGeoId = normalizeMapGeoId(geo.id);
+    const mapCountry = getMapCountryByGeoId(normalizedGeoId);
     const fullCountryName = getCountryNameForData(geo, country);
     const diplomacyState = getWorldDiplomacyState(
       gameState,
@@ -158,10 +144,12 @@ export function WorldMap({
 
     onSelectCountry({
       geoId: normalizedGeoId,
+      iso3: mapCountry?.iso3 ?? null,
       name: fullCountryName,
       actionTargetName: country?.name ?? fullCountryName,
       linkedCountryId: country?.id ?? null,
-      isPlayable: country !== null,
+      isCoreCountry: mapCountry?.isCoreCountry ?? country !== null,
+      isPlayable: true,
       relationToPlayer: diplomacyState.relationToPlayer,
       statusToPlayer: diplomacyState.statusToPlayer,
       profile,
@@ -174,29 +162,24 @@ export function WorldMap({
         <div>
           <h2>Политическая карта мира</h2>
           <p>
-            Активный слой: <strong>{getMapLayerLabel(mapLayerMode)}</strong>.
+            Активный слой: <strong>{mapMode.title}</strong>.
             Клик по стране открывает карточку справа.
           </p>
         </div>
 
-        <div className="world-map-legend">
-          <span className="legend-item legend-player">Игрок</span>
-          <span className="legend-item legend-war">Война</span>
-          <span className="legend-item legend-known">Игровые державы</span>
-          <span className="legend-item legend-neutral">Остальной мир</span>
-        </div>
+        <MapLegend mapModeId={activeMapMode} />
       </div>
 
       <div className="world-map-canvas">
         <ComposableMap
           projection="geoMercator"
-          width={1000}
-          height={520}
+          width={MAP_WIDTH}
+          height={MAP_HEIGHT}
           projectionConfig={{
-            scale: 155,
+            scale: MAP_PROJECTION_SCALE,
           }}
         >
-          <rect width="1000" height="520" className="map-ocean" />
+          <rect width={MAP_WIDTH} height={MAP_HEIGHT} className="map-ocean" />
 
           <ZoomableGroup
             center={mapPosition.coordinates}
@@ -210,14 +193,15 @@ export function WorldMap({
             <Geographies geography={geoUrl}>
               {({ geographies }) => (
                 <>
-                  {WORLD_COPY_OFFSETS.map((copyOffset) => (
+                  {getWorldCopyOffsets(mapPosition.zoom).map((copyOffset) => (
                     <g
                       key={`world-copy-${copyOffset}`}
-                      transform={`translate(${copyOffset * WORLD_COPY_WIDTH}, 0)`}
+                      transform={`translate(${copyOffset * computedWorldWidth}, 0)`}
                     >
                       {geographies.map((rawGeo) => {
                         const geo = rawGeo as unknown as MapGeo;
-                        const normalizedGeoId = normalizeGeoId(geo.id);
+                        const normalizedGeoId = normalizeMapGeoId(geo.id);
+                        const mapCountry = getMapCountryByGeoId(normalizedGeoId);
                         const country = getCountryByGeoId(geo.id);
                         const diplomacyState = getWorldDiplomacyState(
                           gameState,
@@ -226,59 +210,43 @@ export function WorldMap({
                         );
                         const profile = createProfileForGeo(geo, country);
 
-                        const isKnownCountry = country !== null;
+                        const isCoreCountry =
+                          mapCountry?.isCoreCountry ?? country !== null;
                         const isPlayerCountry =
                           country?.id === gameState.playerCountryId;
-                        const isWar = diplomacyState.statusToPlayer === "war";
                         const isSelected =
                           selectedCountry?.geoId === normalizedGeoId;
+                        const mapStyle = getCountryMapStyle({
+                          mapModeId: activeMapMode,
+                          geoId: normalizedGeoId,
+                          coreCountryId:
+                            country?.id ?? mapCountry?.coreCountryId ?? null,
+                          relationToPlayer:
+                            diplomacyState.relationToPlayer,
+                          statusToPlayer:
+                            diplomacyState.statusToPlayer,
+                          profile,
+                          isPlayerCountry,
+                          isCoreCountry,
+                          isSelected,
+                          zoom: mapPosition.zoom,
+                        });
 
                         return (
                           <Geography
                             key={`${copyOffset}-${geo.rsmKey}`}
                             geography={geo as never}
-                            className={getCountryClassName({
-                              isKnownCountry,
-                              isPlayerCountry,
-                              isWar,
-                              isSelected,
-                            })}
-                            fill={getCountryFill({
-                              mapLayerMode,
-                              country,
-                              geoId: normalizedGeoId,
-                              relationToPlayer:
-                                diplomacyState.relationToPlayer,
-                              statusToPlayer:
-                                diplomacyState.statusToPlayer,
-                              profile,
-                              isPlayerCountry,
-                            })}
-                            stroke={
-                              isSelected
-                                ? "#ffffff"
-                                : getCountryStroke({
-                                    isKnownCountry,
-                                    isPlayerCountry,
-                                    isWar,
-                                  })
-                            }
-                            strokeWidth={
-                              isSelected
-                                ? 1.8 / mapPosition.zoom
-                                : getCountryStrokeWidth({
-                                    isKnownCountry,
-                                    isWar,
-                                    zoom: mapPosition.zoom,
-                                  })
-                            }
+                            className={mapStyle.className}
+                            fill={mapStyle.fill}
+                            stroke={mapStyle.stroke}
+                            strokeWidth={mapStyle.strokeWidth}
                             onClick={() => selectCountry(geo, country)}
                             style={{
                               default: {
                                 outline: "none",
                               },
                               hover: {
-                                fill: isKnownCountry ? "#d6b15d" : "#32465b",
+                                fill: mapStyle.hoverFill,
                                 outline: "none",
                                 cursor: "pointer",
                               },
@@ -293,12 +261,16 @@ export function WorldMap({
 
                       {geographies.map((rawGeo) => {
                         const geo = rawGeo as unknown as MapGeo;
+                        const normalizedGeoId = normalizeMapGeoId(geo.id);
+                        const mapCountry = getMapCountryByGeoId(normalizedGeoId);
                         const country = getCountryByGeoId(geo.id);
 
                         if (
                           !shouldRenderCountryLabel({
                             country,
                             geo,
+                            isCoreCountry:
+                              mapCountry?.isCoreCountry ?? country !== null,
                             zoom: mapPosition.zoom,
                           })
                         ) {
@@ -318,10 +290,13 @@ export function WorldMap({
                             coordinates={coordinates}
                             text={labelText}
                             zoom={mapPosition.zoom}
-                            isKnownCountry={country !== null}
+                            isCoreCountry={
+                              mapCountry?.isCoreCountry ?? country !== null
+                            }
                           />
                         );
                       })}
+                      <CityLayer copyOffset={copyOffset} />
                     </g>
                   ))}
                 </>
@@ -344,7 +319,7 @@ export function WorldMap({
 
         <div className="map-overlay map-date">
           <strong>{gameState.year}</strong>
-          <span>{getMapLayerLabel(mapLayerMode)}</span>
+          <span>{mapMode.title}</span>
         </div>
 
         <div className="map-overlay map-help">
@@ -360,18 +335,18 @@ function CountryLabel({
   coordinates,
   text,
   zoom,
-  isKnownCountry,
+  isCoreCountry,
 }: {
   coordinates: [number, number];
   text: string;
   zoom: number;
-  isKnownCountry: boolean;
+  isCoreCountry: boolean;
 }) {
   const scale = 1 / zoom;
-  const visualFontSize = isKnownCountry ? 12 : 8;
-  const visualStrokeWidth = isKnownCountry ? 3.4 : 2.2;
-  const markerRadius = isKnownCountry ? 3.2 : 1.8;
-  const labelOffset = isKnownCountry ? 11 : 7;
+  const visualFontSize = isCoreCountry ? 12 : 8;
+  const visualStrokeWidth = isCoreCountry ? 3.4 : 2.2;
+  const markerRadius = isCoreCountry ? 3.2 : 1.8;
+  const labelOffset = isCoreCountry ? 11 : 7;
 
   return (
     <Marker coordinates={coordinates}>
@@ -382,7 +357,7 @@ function CountryLabel({
           textAnchor="middle"
           y={-labelOffset}
           className={
-            isKnownCountry
+            isCoreCountry
               ? "map-country-label map-country-label-known"
               : "map-country-label"
           }
@@ -398,15 +373,26 @@ function CountryLabel({
   );
 }
 
+function CityLayer({ copyOffset }: { copyOffset: number }) {
+  void copyOffset;
+  // Reserved for a future zoom-filtered city layer tied to the same world wrap.
+  return null;
+}
+
 function shouldRenderCountryLabel(params: {
   country: Country | null;
   geo: MapGeo;
+  isCoreCountry: boolean;
   zoom: number;
 }): boolean {
-  const { country, geo, zoom } = params;
+  const { country, geo, isCoreCountry, zoom } = params;
 
   if (isHiddenLabel(geo)) {
     return false;
+  }
+
+  if (!isCoreCountry) {
+    return zoom >= 4.2;
   }
 
   if (!country) {
@@ -432,160 +418,12 @@ function shouldRenderCountryLabel(params: {
   return zoom >= 3;
 }
 
-function getCountryFill(params: {
-  mapLayerMode: MapLayerMode;
-  country: Country | null;
-  geoId: string;
-  relationToPlayer: number;
-  statusToPlayer: DiplomaticStatus;
-  profile: WorldCountryProfile;
-  isPlayerCountry: boolean;
-}): string {
-  const {
-    mapLayerMode,
-    country,
-    geoId,
-    relationToPlayer,
-    statusToPlayer,
-    profile,
-    isPlayerCountry,
-  } = params;
-
-  if (isPlayerCountry) {
-    return "#f1d46b";
-  }
-
-  if (statusToPlayer === "war") {
-    return "#7f1d1d";
-  }
-
-  if (mapLayerMode === "relations") {
-    return getRelationFill(relationToPlayer);
-  }
-
-  if (mapLayerMode === "military") {
-    return getPowerFill(profile.army, "military");
-  }
-
-  if (mapLayerMode === "economy") {
-    return getPowerFill(profile.economy, "economy");
-  }
-
-  if (country) {
-    return countryColors[country.id];
-  }
-
-  return getNeutralCountryFill(geoId);
-}
-
-function getRelationFill(relation: number): string {
-  if (relation >= 70) {
-    return "#3fa35b";
-  }
-
-  if (relation >= 25) {
-    return "#5d8f55";
-  }
-
-  if (relation > -15) {
-    return "#4b5c6f";
-  }
-
-  if (relation > -40) {
-    return "#b88634";
-  }
-
-  return "#9f3d3d";
-}
-
-function getPowerFill(score: number, mode: "military" | "economy"): string {
-  const safeScore = clamp(score, 0, 100);
-  const lightness = 18 + safeScore * 0.34;
-
-  if (mode === "military") {
-    return `hsl(8, 62%, ${lightness}%)`;
-  }
-
-  return `hsl(145, 48%, ${lightness}%)`;
-}
-
-function getNeutralCountryFill(geoId: string): string {
-  const numericId = Number(geoId);
-  const hue = 205 + (numericId % 30);
-  const lightness = 17 + (numericId % 10);
-
-  return `hsl(${hue}, 24%, ${lightness}%)`;
-}
-
-function getCountryStroke(params: {
-  isKnownCountry: boolean;
-  isPlayerCountry: boolean;
-  isWar: boolean;
-}): string {
-  if (params.isWar) {
-    return "#ff4b4b";
-  }
-
-  if (params.isPlayerCountry) {
-    return "#f1d46b";
-  }
-
-  if (params.isKnownCountry) {
-    return "rgba(255, 226, 157, 0.75)";
-  }
-
-  return "rgba(54, 75, 96, 0.62)";
-}
-
-function getCountryStrokeWidth(params: {
-  isKnownCountry: boolean;
-  isWar: boolean;
-  zoom: number;
-}): number {
-  if (params.isWar) {
-    return 1.8 / params.zoom;
-  }
-
-  if (params.isKnownCountry) {
-    return 0.9 / params.zoom;
-  }
-
-  return 0.35 / params.zoom;
-}
-
-function getCountryClassName(params: {
-  isKnownCountry: boolean;
-  isPlayerCountry: boolean;
-  isWar: boolean;
-  isSelected: boolean;
-}): string {
-  const classNames = ["world-country"];
-
-  if (params.isKnownCountry) {
-    classNames.push("world-country-known");
-  }
-
-  if (params.isPlayerCountry) {
-    classNames.push("world-country-player");
-  }
-
-  if (params.isWar) {
-    classNames.push("world-country-war");
-  }
-
-  if (params.isSelected) {
-    classNames.push("world-country-selected");
-  }
-
-  return classNames.join(" ");
-}
-
 function getCountryNameForData(geo: MapGeo, country: Country | null): string {
   if (country) {
-    return knownCountryNames[country.id];
+    return country.name;
   }
 
-  return String(geo.properties?.name ?? `Country ${normalizeGeoId(geo.id)}`);
+  return getDisplayCountryName(geo.id, geo.properties?.name);
 }
 
 function getMapLabelText(countryName: string): string {
@@ -596,22 +434,6 @@ function getMapLabelText(countryName: string): string {
   }
 
   return `${upperName.slice(0, 16)}…`;
-}
-
-function getMapLayerLabel(mapLayerMode: MapLayerMode): string {
-  if (mapLayerMode === "relations") {
-    return "Отношения";
-  }
-
-  if (mapLayerMode === "military") {
-    return "Военный потенциал";
-  }
-
-  if (mapLayerMode === "economy") {
-    return "Экономика";
-  }
-
-  return "Политическая карта";
 }
 
 function isHiddenLabel(geo: MapGeo): boolean {
@@ -634,8 +456,36 @@ function getSafeCentroid(geo: MapGeo): [number, number] {
   return [0, 0];
 }
 
-function normalizeGeoId(geoId: unknown): string {
-  return String(geoId).padStart(3, "0");
+function getProjectedWorldWidth(projection: GeoProjection): number {
+  const west = projection([-180, 0]);
+  const east = projection([180, 0]);
+
+  if (!west || !east) {
+    return FALLBACK_WORLD_COPY_WIDTH;
+  }
+
+  const width = Math.abs(east[0] - west[0]);
+
+  if (Number.isFinite(width) && width > 0) {
+    return width;
+  }
+
+  return FALLBACK_WORLD_COPY_WIDTH;
+}
+
+function getWorldCopyOffsets(zoom: number): number[] {
+  const safeZoom = clamp(zoom, 1, 8);
+  const visibleWorldCopies = Math.ceil(
+    MAP_WIDTH / safeZoom / computedWorldWidth
+  );
+  const maxOffset = Math.round(clamp(visibleWorldCopies + 1, 2, 4));
+  const offsets: number[] = [];
+
+  for (let offset = -maxOffset; offset <= maxOffset; offset += 1) {
+    offsets.push(offset);
+  }
+
+  return offsets;
 }
 
 function normalizeLongitude(longitude: number): number {

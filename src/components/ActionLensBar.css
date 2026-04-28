@@ -1,0 +1,61 @@
+.action-lens-panel {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.action-lens-buttons {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(84px, 1fr));
+  gap: 7px;
+}
+
+.action-lens-button {
+  min-width: 0;
+  padding: 8px 9px;
+  border-radius: 8px;
+  color: #c9d1df;
+  font-size: 11px;
+  font-weight: 850;
+  line-height: 1.1;
+  overflow-wrap: anywhere;
+}
+
+.action-lens-button-active {
+  border-color: rgba(241, 212, 107, 0.78);
+  color: #1b1304;
+  background:
+    linear-gradient(180deg, #f1d46b, #b88731);
+}
+
+.action-lens-suggestions {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+}
+
+.action-lens-suggestions button {
+  min-height: 44px;
+  padding: 8px 10px;
+  border-color: rgba(105, 127, 155, 0.24);
+  border-radius: 8px;
+  color: #dce6f5;
+  font-size: 11px;
+  line-height: 1.25;
+  text-align: left;
+  background: rgba(13, 25, 40, 0.88);
+}
+
+.action-lens-suggestions button:hover {
+  border-color: rgba(232, 199, 121, 0.58);
+}
+
+@media (max-width: 1480px) {
+  .action-lens-buttons {
+    grid-template-columns: repeat(3, minmax(84px, 1fr));
+  }
+
+  .action-lens-suggestions {
+    grid-template-columns: 1fr;
+  }
+}

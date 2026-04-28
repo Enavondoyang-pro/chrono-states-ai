@@ -101,6 +101,7 @@
 }
 
 .world-country {
+  opacity: 0.96;
   transition:
     fill 0.16s ease,
     stroke 0.16s ease,
@@ -110,7 +111,7 @@
 }
 
 .world-country:not(.world-country-known) {
-  opacity: 0.88;
+  opacity: 0.94;
 }
 
 .world-country-known {

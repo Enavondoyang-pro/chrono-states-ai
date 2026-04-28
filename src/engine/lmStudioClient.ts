@@ -313,9 +313,11 @@ function buildCompactUserPrompt(params: InterpretPlayerActionParams): string {
   const selectedTarget = params.selectedTarget
     ? {
         geoId: params.selectedTarget.geoId,
+        iso3: params.selectedTarget.iso3,
         name: params.selectedTarget.name,
         actionTargetName: params.selectedTarget.actionTargetName,
         linkedCountryId: params.selectedTarget.linkedCountryId,
+        isCoreCountry: params.selectedTarget.isCoreCountry,
       }
     : null;
 

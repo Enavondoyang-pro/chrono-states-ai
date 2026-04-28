@@ -1,8 +1,8 @@
 import { useMemo, useState } from "react";
 import {
-  generatedWorldIndicatorsByIso3,
-  worldBankIso3ByNumericId,
-} from "../data/generatedWorldIndicators";
+  mapCountryRegistry,
+  normalizeCountryName,
+} from "../data/mapCountryRegistry";
 import { getWorldDiplomacyState } from "../engine/simulation";
 import { createWorldCountryProfile } from "../engine/worldProfile";
 import type {
@@ -10,6 +10,7 @@ import type {
   CountryId,
   GameState,
   MapCountrySelection,
+  WorldCountryMapProfile,
 } from "../types/game";
 import "./CountrySearchPanel.css";
 
@@ -21,18 +22,11 @@ type CountrySearchPanelProps = {
 
 type SearchableCountry = {
   geoId: string;
-  iso3: string;
+  iso3: string | null;
   name: string;
+  normalizedName: string;
   linkedCountryId: CountryId | null;
-};
-
-const mapGeoIdToCountryId: Record<string, CountryId> = {
-  "643": "russia",
-  "276": "germany",
-  "250": "france",
-  "826": "britain",
-  "040": "austria",
-  "792": "ottoman",
+  isCoreCountry: boolean;
 };
 
 export function CountrySearchPanel({
@@ -47,7 +41,7 @@ export function CountrySearchPanel({
   }, [gameState]);
 
   const filteredCountries = useMemo(() => {
-    const normalizedQuery = normalizeSearchText(query);
+    const normalizedQuery = normalizeCountryName(query);
 
     if (!normalizedQuery) {
       return countries.slice(0, 18);
@@ -55,11 +49,12 @@ export function CountrySearchPanel({
 
     return countries
       .filter((country) => {
-        const normalizedName = normalizeSearchText(country.name);
-        const normalizedIso3 = normalizeSearchText(country.iso3);
+        const normalizedIso3 = country.iso3
+          ? normalizeCountryName(country.iso3)
+          : "";
 
         return (
-          normalizedName.includes(normalizedQuery) ||
+          country.normalizedName.includes(normalizedQuery) ||
           normalizedIso3.includes(normalizedQuery)
         );
       })
@@ -84,10 +79,12 @@ export function CountrySearchPanel({
 
     onSelectCountry({
       geoId: country.geoId,
+      iso3: country.iso3,
       name: country.name,
       actionTargetName: linkedCountry?.name ?? country.name,
       linkedCountryId: linkedCountry?.id ?? null,
-      isPlayable: linkedCountry !== null,
+      isCoreCountry: country.isCoreCountry,
+      isPlayable: true,
       relationToPlayer: diplomacyState.relationToPlayer,
       statusToPlayer: diplomacyState.statusToPlayer,
       profile,
@@ -128,7 +125,7 @@ export function CountrySearchPanel({
                 onClick={() => selectCountry(country)}
               >
                 <span>{country.name}</span>
-                <small>{country.iso3}</small>
+                <small>{country.iso3 ?? country.geoId}</small>
               </button>
             );
           })
@@ -143,24 +140,7 @@ export function CountrySearchPanel({
 }
 
 function buildSearchableCountries(gameState: GameState): SearchableCountry[] {
-  const result: SearchableCountry[] = [];
-
-  for (const [geoId, iso3] of Object.entries(worldBankIso3ByNumericId)) {
-    const indicators = generatedWorldIndicatorsByIso3[iso3];
-
-    if (!indicators) {
-      continue;
-    }
-
-    result.push({
-      geoId,
-      iso3,
-      name: indicators.name,
-      linkedCountryId: mapGeoIdToCountryId[geoId] ?? null,
-    });
-  }
-
-  return result.sort((left, right) => {
+  return mapCountryRegistry.map(createSearchableCountry).sort((left, right) => {
     const leftLinkedCountry = getLinkedCountry(gameState, left.linkedCountryId);
     const rightLinkedCountry = getLinkedCountry(gameState, right.linkedCountryId);
 
@@ -176,6 +156,19 @@ function buildSearchableCountries(gameState: GameState): SearchableCountry[] {
   });
 }
 
+function createSearchableCountry(
+  country: WorldCountryMapProfile
+): SearchableCountry {
+  return {
+    geoId: country.geoId,
+    iso3: country.iso3,
+    name: country.displayName,
+    normalizedName: country.normalizedName,
+    linkedCountryId: country.coreCountryId,
+    isCoreCountry: country.isCoreCountry,
+  };
+}
+
 function getLinkedCountry(
   gameState: GameState,
   countryId: CountryId | null
@@ -189,10 +182,3 @@ function getLinkedCountry(
   );
 }
 
-function normalizeSearchText(value: string): string {
-  return value
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase()
-    .trim();
-}

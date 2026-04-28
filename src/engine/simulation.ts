@@ -1,5 +1,10 @@
 import { initialCountries, initialEvents } from "../data/countries";
 import {
+  getCoreCountryIdByGeoId,
+  getMapCountryByCoreCountryId,
+  normalizeMapGeoId,
+} from "../data/mapCountryRegistry";
+import {
   getCommandIntensityLabel,
   getGameCommandTypeLabel,
   type GameCommand,
@@ -27,15 +32,6 @@ import type {
 } from "../types/game";
 
 export { detectActionCategory, detectTargetCountryId };
-
-const countryIdByGeoId: Record<string, CountryId> = {
-  "643": "russia",
-  "276": "germany",
-  "250": "france",
-  "826": "britain",
-  "040": "austria",
-  "792": "ottoman",
-};
 
 const TURN_HISTORY_LIMIT = 50;
 
@@ -72,6 +68,8 @@ export function getWorldDiplomacyState(
   geoId: string,
   linkedCountryId: CountryId | null
 ): WorldCountryDynamicState {
+  const normalizedGeoId = normalizeMapGeoId(geoId);
+
   if (linkedCountryId) {
     const linkedCountry = gameState.countries.find(
       (country) => country.id === linkedCountryId
@@ -79,7 +77,7 @@ export function getWorldDiplomacyState(
 
     if (linkedCountry) {
       return {
-        geoId,
+        geoId: normalizedGeoId,
         relationToPlayer: linkedCountry.relationToPlayer,
         statusToPlayer: linkedCountry.statusToPlayer,
         lastActionTurn: null,
@@ -88,8 +86,8 @@ export function getWorldDiplomacyState(
   }
 
   return (
-    gameState.worldDiplomacy[geoId] ?? {
-      geoId,
+    gameState.worldDiplomacy[normalizedGeoId] ?? {
+      geoId: normalizedGeoId,
       relationToPlayer: 0,
       statusToPlayer: "neutral",
       lastActionTurn: null,
@@ -122,12 +120,16 @@ export async function processTurn(
   playerAction: string,
   selectedTarget: MapCountrySelection | null
 ): Promise<GameState> {
-  const command = await interpretPlayerActionWithLmStudioFallback({
-    turn: currentState.turn,
-    playerText: playerAction,
-    selectedTarget,
-    countries: currentState.countries,
-  });
+  const command = normalizeCommandTarget(
+    await interpretPlayerActionWithLmStudioFallback({
+      turn: currentState.turn,
+      playerText: playerAction,
+      selectedTarget,
+      countries: currentState.countries,
+    }),
+    currentState,
+    selectedTarget
+  );
 
   if (command.needsTarget && !commandHasTarget(command)) {
     const warningEvents = createTurnEvents({
@@ -227,6 +229,49 @@ export async function processTurn(
       ...worldDirectorResult.events,
       ...currentState.events,
     ],
+  };
+}
+
+function normalizeCommandTarget(
+  command: GameCommand,
+  gameState: GameState,
+  selectedTarget: MapCountrySelection | null
+): GameCommand {
+  const coreMapCountry = command.targetCountryId
+    ? getMapCountryByCoreCountryId(command.targetCountryId)
+    : null;
+
+  const targetGeoId =
+    coreMapCountry?.geoId ??
+    (command.targetGeoId ? normalizeMapGeoId(command.targetGeoId) : null) ??
+    selectedTarget?.geoId ??
+    null;
+
+  const targetCoreCountryId = targetGeoId
+    ? getCoreCountryIdByGeoId(targetGeoId)
+    : null;
+
+  const targetCountryId =
+    command.targetCountryId ??
+    targetCoreCountryId ??
+    (targetGeoId ? null : selectedTarget?.linkedCountryId ?? null);
+
+  const targetCountry = targetCountryId
+    ? gameState.countries.find((country) => country.id === targetCountryId) ??
+      null
+    : null;
+
+  const targetName =
+    command.targetName ??
+    targetCountry?.name ??
+    selectedTarget?.actionTargetName ??
+    null;
+
+  return {
+    ...command,
+    targetGeoId,
+    targetCountryId,
+    targetName,
   };
 }
 
@@ -416,7 +461,9 @@ function simulateWorldTargetReaction(params: {
     return currentWorldDiplomacy;
   }
 
-  const targetGeoId = command.targetGeoId ?? selectedTarget.geoId;
+  const targetGeoId = command.targetGeoId
+    ? normalizeMapGeoId(command.targetGeoId)
+    : normalizeMapGeoId(selectedTarget.geoId);
 
   if (!targetGeoId) {
     return currentWorldDiplomacy;
@@ -533,9 +580,10 @@ function applyDirectorRelationChangesToWorldDiplomacy(params: {
       continue;
     }
 
+    const targetGeoId = normalizeMapGeoId(change.targetGeoId);
     const previousState =
-      nextWorldDiplomacy[change.targetGeoId] ?? {
-        geoId: change.targetGeoId,
+      nextWorldDiplomacy[targetGeoId] ?? {
+        geoId: targetGeoId,
         relationToPlayer: 0,
         statusToPlayer: "neutral" as DiplomaticStatus,
         lastActionTurn: null,
@@ -547,8 +595,8 @@ function applyDirectorRelationChangesToWorldDiplomacy(params: {
       100
     );
 
-    nextWorldDiplomacy[change.targetGeoId] = {
-      geoId: change.targetGeoId,
+    nextWorldDiplomacy[targetGeoId] = {
+      geoId: targetGeoId,
       relationToPlayer: nextRelation,
       statusToPlayer:
         previousState.statusToPlayer === "war"
@@ -568,8 +616,8 @@ function getCountryIdFromRelationChange(
     return change.targetCountryId;
   }
 
-  if (change.targetGeoId && countryIdByGeoId[change.targetGeoId]) {
-    return countryIdByGeoId[change.targetGeoId];
+  if (change.targetGeoId) {
+    return getCoreCountryIdByGeoId(change.targetGeoId);
   }
 
   return null;

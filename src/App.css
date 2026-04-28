@@ -394,14 +394,18 @@ button:disabled {
 }
 
 .action-buttons {
-  display: grid;
-  grid-template-columns: 1.15fr 1fr 1fr 1fr;
+  display: flex;
+  justify-content: flex-start;
   gap: 8px;
   margin-top: 10px;
 }
 
 .action-buttons button {
   padding: 11px 12px;
+}
+
+.action-buttons .primary-button {
+  min-width: 220px;
 }
 
 .primary-button {

@@ -6,6 +6,25 @@ export type CountryId =
   | "austria"
   | "ottoman";
 
+export type MapGeoId = string;
+
+export type MapModeId =
+  | "political"
+  | "diplomacy"
+  | "economy"
+  | "industry"
+  | "military"
+  | "population"
+  | "stability"
+  | "tension";
+
+export type ActionLensId =
+  | "general"
+  | "diplomatic"
+  | "military"
+  | "economic"
+  | "internal";
+
 export type ActionCategory =
   | "military"
   | "economy"
@@ -42,8 +61,18 @@ export type WorldCountryRole =
 
 export type RealWorldDataSource = "world-bank" | "generated-fallback";
 
+export type WorldCountryMapProfile = {
+  geoId: MapGeoId;
+  iso3: string | null;
+  displayName: string;
+  normalizedName: string;
+  coreCountryId: CountryId | null;
+  isCoreCountry: boolean;
+  region: WorldRegion;
+};
+
 export type WorldCountryProfile = {
-  geoId: string;
+  geoId: MapGeoId;
   name: string;
   coordinates: [number, number];
   region: WorldRegion;
@@ -95,7 +124,7 @@ export type Country = {
 };
 
 export type WorldCountryDynamicState = {
-  geoId: string;
+  geoId: MapGeoId;
   relationToPlayer: number;
   statusToPlayer: DiplomaticStatus;
   lastActionTurn: number | null;
@@ -151,17 +180,19 @@ export type GameState = {
   year: number;
   playerCountryId: CountryId;
   countries: Country[];
-  worldDiplomacy: Record<string, WorldCountryDynamicState>;
+  worldDiplomacy: Record<MapGeoId, WorldCountryDynamicState>;
   aiDiagnostics: AiDiagnostics;
   turnHistory: TurnHistoryEntry[];
   events: GameEvent[];
 };
 
 export type MapCountrySelection = {
-  geoId: string;
+  geoId: MapGeoId;
+  iso3: string | null;
   name: string;
   actionTargetName: string;
   linkedCountryId: CountryId | null;
+  isCoreCountry: boolean;
   isPlayable: boolean;
   relationToPlayer: number;
   statusToPlayer: DiplomaticStatus;

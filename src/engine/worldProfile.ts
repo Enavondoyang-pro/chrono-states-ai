@@ -6,13 +6,14 @@ import {
 } from "../data/generatedWorldIndicators";
 import type {
   Country,
+  MapGeoId,
   WorldCountryProfile,
   WorldCountryRole,
   WorldRegion,
 } from "../types/game";
 
 type CreateWorldCountryProfileParams = {
-  geoId: string;
+  geoId: MapGeoId;
   name: string;
   coordinates: [number, number];
   country: Country | null;
@@ -516,6 +517,15 @@ function scoreArmy(
 
 function getRegionByCoordinates(coordinates: [number, number]): WorldRegion {
   const [longitude, latitude] = coordinates;
+
+  if (
+    longitude < -180 ||
+    longitude > 180 ||
+    latitude < -90 ||
+    latitude > 90
+  ) {
+    return "unknown";
+  }
 
   if (latitude < -55 || latitude > 72) return "polar";
 

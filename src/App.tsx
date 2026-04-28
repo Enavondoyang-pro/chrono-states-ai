@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
 import "./App.css";
 import { AiStatusPanel } from "./components/AiStatusPanel";
+import { ActionLensBar } from "./components/ActionLensBar";
 import { CountrySearchPanel } from "./components/CountrySearchPanel";
+import { MapModeBar } from "./components/MapModeBar";
 import { SelectedCountryPanel } from "./components/SelectedCountryPanel";
 import { TurnHistoryPanel } from "./components/TurnHistoryPanel";
 import {
@@ -9,10 +11,9 @@ import {
   loadGameState,
   saveGameState,
 } from "./engine/saveGame";
-import {
-  WorldMap,
-  type MapLayerMode,
-} from "./components/WorldMap";
+import { WorldMap } from "./components/WorldMap";
+import { getMapCountryByGeoId } from "./data/mapCountryRegistry";
+import { getActionLensPlaceholder } from "./data/mapModes";
 import { createWorldCountryProfile } from "./engine/worldProfile";
 import {
   createInitialGameState,
@@ -24,15 +25,21 @@ import {
   getWorldDiplomacyState,
   processTurn,
 } from "./engine/simulation";
-import type { MapCountrySelection } from "./types/game";
+import type {
+  ActionLensId,
+  MapCountrySelection,
+  MapModeId,
+} from "./types/game";
 
 function App() {
   const [gameState, setGameState] = useState(() => {
     return loadGameState() ?? createInitialGameState();
   });
   const [playerAction, setPlayerAction] = useState("");
-  const [mapLayerMode, setMapLayerMode] =
-    useState<MapLayerMode>("political");
+  const [mapModeId, setMapModeId] =
+    useState<MapModeId>("political");
+  const [actionLensId, setActionLensId] =
+    useState<ActionLensId>("general");
   const [isProcessingTurn, setIsProcessingTurn] = useState(false);
   const [selectedMapCountry, setSelectedMapCountry] =
     useState<MapCountrySelection | null>(null);
@@ -61,6 +68,7 @@ function App() {
         return {
           ...selectedMapCountry,
           actionTargetName: currentCountry.name,
+          isCoreCountry: true,
           relationToPlayer: diplomacyState.relationToPlayer,
           statusToPlayer: diplomacyState.statusToPlayer,
           profile: createWorldCountryProfile({
@@ -87,22 +95,33 @@ function App() {
       };
     }
 
+    const playerMapCountry = getMapCountryByGeoId("643");
+
     return {
       geoId: "643",
-      name: "РОССИЯ",
+      iso3: playerMapCountry?.iso3 ?? "RUS",
+      name: playerCountry.name,
       actionTargetName: playerCountry.name,
       linkedCountryId: playerCountry.id,
+      isCoreCountry: true,
       isPlayable: true,
       relationToPlayer: playerCountry.relationToPlayer,
       statusToPlayer: playerCountry.statusToPlayer,
       profile: createWorldCountryProfile({
         geoId: "643",
-        name: "РОССИЯ",
+        name: playerCountry.name,
         coordinates: [43, 56],
         country: playerCountry,
       }),
     };
   }, [gameState, playerCountry, selectedMapCountry]);
+
+  const actionPlaceholder = useMemo(() => {
+    return getActionLensPlaceholder(
+      actionLensId,
+      selectedCountryForPanel.actionTargetName
+    );
+  }, [actionLensId, selectedCountryForPanel.actionTargetName]);
 
   const actionCategory = useMemo(() => {
     return detectActionCategory(playerAction);
@@ -251,44 +270,15 @@ function App() {
         </aside>
 
         <section className="map-panel">
-          <div className="map-toolbar">
-            <button
-              type="button"
-              className={mapLayerMode === "political" ? "primary-button" : ""}
-              onClick={() => setMapLayerMode("political")}
-            >
-              Политика
-            </button>
-
-            <button
-              type="button"
-              className={mapLayerMode === "relations" ? "primary-button" : ""}
-              onClick={() => setMapLayerMode("relations")}
-            >
-              Отношения
-            </button>
-
-            <button
-              type="button"
-              className={mapLayerMode === "military" ? "primary-button" : ""}
-              onClick={() => setMapLayerMode("military")}
-            >
-              Армия
-            </button>
-
-            <button
-              type="button"
-              className={mapLayerMode === "economy" ? "primary-button" : ""}
-              onClick={() => setMapLayerMode("economy")}
-            >
-              Экономика
-            </button>
-          </div>
+          <MapModeBar
+            selectedModeId={mapModeId}
+            onSelectMode={setMapModeId}
+          />
 
           <WorldMap
             gameState={gameState}
             selectedCountry={selectedCountryForPanel}
-            mapLayerMode={mapLayerMode}
+            activeMapMode={mapModeId}
             onSelectCountry={setSelectedMapCountry}
           />
 
@@ -309,10 +299,18 @@ function App() {
               </div>
             </div>
 
+            <ActionLensBar
+              selectedLensId={actionLensId}
+              targetName={selectedCountryForPanel.actionTargetName}
+              isDisabled={isProcessingTurn}
+              onSelectLens={setActionLensId}
+              onInsertAction={insertActionExample}
+            />
+
             <textarea
               value={playerAction}
               onChange={(event) => setPlayerAction(event.target.value)}
-              placeholder="Например: начать мягкое экономическое давление на США через торговые ограничения..."
+              placeholder={actionPlaceholder}
               disabled={isProcessingTurn}
             />
 
@@ -324,42 +322,6 @@ function App() {
                 disabled={isProcessingTurn}
               >
                 {isProcessingTurn ? "AI обрабатывает..." : "Отправить действие"}
-              </button>
-
-              <button
-                type="button"
-                disabled={isProcessingTurn}
-                onClick={() =>
-                  insertActionExample(
-                    "Начать дипломатические переговоры с Францией и Великобританией."
-                  )
-                }
-              >
-                Дипломатия
-              </button>
-
-              <button
-                type="button"
-                disabled={isProcessingTurn}
-                onClick={() =>
-                  insertActionExample(
-                    "Провести модернизацию армии и усилить оборону ключевых направлений."
-                  )
-                }
-              >
-                Военные действия
-              </button>
-
-              <button
-                type="button"
-                disabled={isProcessingTurn}
-                onClick={() =>
-                  insertActionExample(
-                    "Расширить промышленное производство и инвестировать в технологический сектор."
-                  )
-                }
-              >
-                Экономика
               </button>
             </div>
           </div>

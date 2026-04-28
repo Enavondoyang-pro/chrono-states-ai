@@ -1,4 +1,5 @@
 import type { GameCommand } from "./commands";
+import { normalizeMapGeoId } from "../data/mapCountryRegistry";
 import type {
   AiWorldDirectorSource,
   CountryId,
@@ -236,7 +237,9 @@ function buildWorldDirectorUserPrompt(params: RunWorldDirectorParams): string {
         geoId: params.selectedTarget.geoId,
         name: params.selectedTarget.name,
         actionTargetName: params.selectedTarget.actionTargetName,
+        iso3: params.selectedTarget.iso3,
         linkedCountryId: params.selectedTarget.linkedCountryId,
+        isCoreCountry: params.selectedTarget.isCoreCountry,
         relationToPlayer: params.selectedTarget.relationToPlayer,
         statusToPlayer: params.selectedTarget.statusToPlayer,
       }
@@ -462,7 +465,7 @@ function normalizeRelationChanges(
       const targetCountryId = normalizeCountryId(change.targetCountryId);
       const targetGeoId =
         typeof change.targetGeoId === "string" && change.targetGeoId.trim()
-          ? change.targetGeoId.trim()
+          ? normalizeMapGeoId(change.targetGeoId.trim())
           : null;
 
       const targetName =
