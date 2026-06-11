@@ -60,7 +60,7 @@ export function createGameStateFromPlayablePreset(
     playerCountryId,
     countries,
     worldDiplomacy: {},
-    mapOwnership: {},
+    mapOwnership: getInitialMapOwnershipFromPreset(preset),
     pendingActions: [],
     diplomaticChats: [],
     activeChatId: null,
@@ -95,4 +95,14 @@ export function stripSnapshotsFromState(gameState: GameState): GameState {
     ...gameState,
     snapshots: [],
   };
+}
+
+function getInitialMapOwnershipFromPreset(
+  preset: PlayablePreset
+): Partial<Record<string, CountryId>> {
+  if ("initialMapOwnership" in preset && preset.initialMapOwnership) {
+    return { ...preset.initialMapOwnership };
+  }
+
+  return {};
 }

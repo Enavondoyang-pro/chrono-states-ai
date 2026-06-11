@@ -10,7 +10,7 @@
 }
 
 .preset-editor-modal {
-  width: min(640px, 100%);
+  width: min(760px, 100%);
   max-height: min(90vh, 820px);
   overflow: auto;
   padding: 18px;

@@ -16,12 +16,14 @@ import { RewindModal } from "./components/RewindModal";
 import { ScenarioSetupScreen } from "./components/ScenarioSetupScreen";
 import { SelectedCountryPanel } from "./components/SelectedCountryPanel";
 import { TurnHistoryPanel } from "./components/TurnHistoryPanel";
+import { RegionalMap } from "./components/RegionalMap";
 import { WorldMap } from "./components/WorldMap";
 import { formatGameDate } from "./data/jumpForward";
 import { getActionLensPlaceholder } from "./data/mapModes";
 import {
   getMapCountryByCoreCountryId,
 } from "./data/mapCountryRegistry";
+import { coreCountryIdsForRegionalMap } from "./data/regionalSubdivisions";
 import {
   brainstormActions,
   enhanceActionText,
@@ -45,6 +47,10 @@ import {
   saveGameState,
 } from "./engine/saveGame";
 import { createSnapshot, restoreSnapshot } from "./engine/snapshots";
+import {
+  applyEditedJumpEvents,
+  findPreJumpSnapshotId,
+} from "./engine/jumpForwardResults";
 import { createWorldCountryProfile } from "./engine/worldProfile";
 import {
   getDiplomaticStatusLabel,
@@ -87,7 +93,12 @@ function App() {
   const [jumpResults, setJumpResults] = useState<{
     events: GameEvent[];
     jumpTurn: number;
+    preJumpSnapshotId: string;
+    originalEventIds: string[];
   } | null>(null);
+  const [mapView, setMapView] = useState<"world" | "regional">("world");
+  const [regionalFocusCountryId, setRegionalFocusCountryId] =
+    useState<CountryId | null>(null);
   const [selectedMapCountry, setSelectedMapCountry] =
     useState<MapCountrySelection | null>(null);
 
@@ -176,6 +187,20 @@ function App() {
     );
   }, [actionLensId, selectedCountryForPanel.actionTargetName]);
 
+  function handleOpenRegionalMap(countryId: CountryId) {
+    if (!coreCountryIdsForRegionalMap.includes(countryId)) {
+      return;
+    }
+
+    setRegionalFocusCountryId(countryId);
+    setMapView("regional");
+  }
+
+  function handleBackToWorldMap() {
+    setMapView("world");
+    setRegionalFocusCountryId(null);
+  }
+
   function startNewGame(presetId: PresetRef, playerCountryId: CountryId) {
     clearSavedGameState();
     setGameState(
@@ -189,6 +214,8 @@ function App() {
     setSelectedMapCountry(null);
     setActivePanel(null);
     setJumpResults(null);
+    setMapView("world");
+    setRegionalFocusCountryId(null);
     setScreenMode("playing");
   }
 
@@ -289,6 +316,8 @@ function App() {
       setJumpResults({
         events: result.newEvents,
         jumpTurn: result.jumpTurn,
+        preJumpSnapshotId: result.preJumpSnapshotId,
+        originalEventIds: result.newEvents.map((event) => event.id),
       });
     } catch (error) {
       console.error(error);
@@ -316,15 +345,33 @@ function App() {
     setActivePanel(null);
   }
 
-  function handleInterveneFromResults() {
-    const latestSnapshot = gameState.snapshots[0];
+  function handleInterveneRewindFromResults() {
+    const snapshotId =
+      jumpResults?.preJumpSnapshotId ?? findPreJumpSnapshotId(gameState);
 
-    if (!latestSnapshot) {
+    if (!snapshotId) {
       setIsRewindOpen(true);
       return;
     }
 
-    handleRestoreSnapshot(latestSnapshot.id);
+    handleRestoreSnapshot(snapshotId);
+  }
+
+  function handleAcceptJumpResults(editedEvents: GameEvent[]) {
+    if (!jumpResults) {
+      setJumpResults(null);
+      return;
+    }
+
+    setGameState((currentState) =>
+      applyEditedJumpEvents({
+        gameState: currentState,
+        jumpTurn: jumpResults.jumpTurn,
+        originalEventIds: jumpResults.originalEventIds,
+        editedEvents,
+      })
+    );
+    setJumpResults(null);
   }
 
   function handleSaveCheckpointFromResults() {
@@ -543,12 +590,22 @@ function App() {
         <section className="map-panel">
           <MapModeBar selectedModeId={mapModeId} onSelectMode={setMapModeId} />
 
-          <WorldMap
-            gameState={gameState}
-            selectedCountry={selectedCountryForPanel}
-            activeMapMode={mapModeId}
-            onSelectCountry={setSelectedMapCountry}
-          />
+          {mapView === "regional" && regionalFocusCountryId ? (
+            <RegionalMap
+              gameState={gameState}
+              focusCountryId={regionalFocusCountryId}
+              activeMapMode={mapModeId}
+              onBack={handleBackToWorldMap}
+            />
+          ) : (
+            <WorldMap
+              gameState={gameState}
+              selectedCountry={selectedCountryForPanel}
+              activeMapMode={mapModeId}
+              onSelectCountry={setSelectedMapCountry}
+              onOpenRegionalMap={handleOpenRegionalMap}
+            />
+          )}
 
           {(activePanel === "actions" || activePanel === null) && (
             <ActionsPanel
@@ -584,6 +641,7 @@ function App() {
           <SelectedCountryPanel
             selectedCountry={selectedCountryForPanel}
             onInsertAction={insertActionExample}
+            onOpenRegionalMap={handleOpenRegionalMap}
           />
 
           <CountrySearchPanel
@@ -668,8 +726,8 @@ function App() {
         events={jumpResults?.events ?? []}
         jumpTurn={jumpResults?.jumpTurn ?? gameState.turn}
         isBusy={isBusy}
-        onClose={() => setJumpResults(null)}
-        onIntervene={handleInterveneFromResults}
+        onClose={handleAcceptJumpResults}
+        onRewind={handleInterveneRewindFromResults}
         onSaveCheckpoint={handleSaveCheckpointFromResults}
       />
 

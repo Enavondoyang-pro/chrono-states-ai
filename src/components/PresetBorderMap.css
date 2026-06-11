@@ -1,0 +1,53 @@
+.preset-border-map {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid rgba(218, 178, 96, 0.18);
+  border-radius: 12px;
+  background: rgba(5, 10, 16, 0.72);
+}
+
+.preset-border-map header {
+  display: grid;
+  gap: 4px;
+}
+
+.preset-border-map header strong {
+  color: #edf3ff;
+  font-size: 13px;
+}
+
+.preset-border-map header span {
+  color: #9da8ba;
+  font-size: 11px;
+}
+
+.preset-border-map-canvas {
+  overflow: hidden;
+  border-radius: 10px;
+  border: 1px solid rgba(218, 178, 96, 0.16);
+}
+
+.preset-border-map-legend {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.preset-border-map-legend li {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: rgba(18, 31, 47, 0.72);
+  color: #c9d1df;
+  font-size: 11px;
+}
+
+.preset-border-map-legend strong {
+  color: #f1d46b;
+}

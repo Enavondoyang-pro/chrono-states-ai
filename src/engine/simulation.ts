@@ -54,6 +54,7 @@ export type JumpForwardResult = {
   nextState: GameState;
   newEvents: GameEvent[];
   jumpTurn: number;
+  preJumpSnapshotId: string;
 };
 
 export function createInitialGameState(): GameState {
@@ -144,6 +145,12 @@ export async function jumpForward(params: {
     gameState: currentState,
     label: `Перед Jump Forward (${getJumpForwardOption(duration).shortLabel})`,
   });
+  const preJumpSnapshotId = stateWithSnapshot.snapshots[0]?.id;
+
+  if (!preJumpSnapshotId) {
+    throw new Error("Не удалось создать снимок перед Jump Forward.");
+  }
+
   const jumpOption = getJumpForwardOption(duration);
   const nextTurn = stateWithSnapshot.turn + 1;
   const nextDate = advanceGameDateByDuration(stateWithSnapshot.date, duration);
@@ -314,6 +321,7 @@ export async function jumpForward(params: {
     nextState,
     newEvents: allEvents,
     jumpTurn: nextTurn,
+    preJumpSnapshotId,
   };
 }
 

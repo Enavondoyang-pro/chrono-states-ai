@@ -5,7 +5,8 @@ import {
   upsertCustomPreset,
   type CustomGamePreset,
 } from "../data/customPresets";
-import type { CountryId, CustomPresetId, GameDate } from "../types/game";
+import type { CountryId, CustomPresetId, GameDate, MapGeoId } from "../types/game";
+import { PresetBorderMap } from "./PresetBorderMap";
 import "./PresetEditorModal.css";
 
 const allCountryIds: CountryId[] = [
@@ -50,6 +51,9 @@ export function PresetEditorModal({
   const [defaultPlayerCountryId, setDefaultPlayerCountryId] = useState<CountryId>(
     editingPreset?.defaultPlayerCountryId ?? "russia"
   );
+  const [initialMapOwnership, setInitialMapOwnership] = useState<
+    Partial<Record<MapGeoId, CountryId>>
+  >(editingPreset?.initialMapOwnership ?? {});
 
   if (!isOpen) {
     return null;
@@ -93,6 +97,7 @@ export function PresetEditorModal({
       openingEventText:
         openingEventText.trim() ||
         "Пользовательский preset активирован. Мир ждёт ваших решений.",
+      initialMapOwnership,
     });
 
     onSaved();
@@ -244,6 +249,12 @@ export function PresetEditorModal({
               rows={3}
             />
           </label>
+
+          <PresetBorderMap
+            ownership={initialMapOwnership}
+            playableCountries={playableCountries}
+            onChange={setInitialMapOwnership}
+          />
         </div>
 
         <footer className="preset-editor-footer">

@@ -1,5 +1,5 @@
 import type { GamePreset, GamePresetId } from "../data/presets";
-import type { CountryId, CustomPresetId, GameDate } from "../types/game";
+import type { CountryId, CustomPresetId, GameDate, MapGeoId } from "../types/game";
 
 export type CustomGamePreset = {
   id: CustomPresetId;
@@ -11,6 +11,7 @@ export type CustomGamePreset = {
   defaultPlayerCountryId: CountryId;
   openingEventTitle: string;
   openingEventText: string;
+  initialMapOwnership?: Partial<Record<MapGeoId, CountryId>>;
   createdAt: number;
   updatedAt: number;
 };
@@ -135,7 +136,24 @@ function isCustomGamePreset(value: unknown): value is CustomGamePreset {
     typeof preset.openingEventText === "string" &&
     Array.isArray(preset.playableCountries) &&
     typeof preset.defaultPlayerCountryId === "string" &&
-    isGameDate(preset.startingDate)
+    isGameDate(preset.startingDate) &&
+    isOptionalMapOwnership(preset.initialMapOwnership)
+  );
+}
+
+function isOptionalMapOwnership(
+  value: unknown
+): value is Partial<Record<MapGeoId, CountryId>> | undefined {
+  if (value === undefined) {
+    return true;
+  }
+
+  if (!value || typeof value !== "object") {
+    return false;
+  }
+
+  return Object.values(value).every(
+    (ownerId) => typeof ownerId === "string"
   );
 }
 

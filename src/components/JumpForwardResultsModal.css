@@ -80,6 +80,7 @@
 
 .jump-results-footer {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
   gap: 8px;
   margin-top: 14px;
@@ -87,4 +88,52 @@
 
 .jump-results-footer .primary-button {
   min-width: 140px;
+}
+
+.jump-results-intervene-badge,
+.jump-results-save-notice {
+  display: block;
+  margin-top: 8px;
+  color: #f1d46b;
+  font-size: 11px;
+  font-style: normal;
+}
+
+.jump-results-save-notice {
+  color: #7cd971;
+}
+
+.jump-results-intervene-active {
+  border-color: rgba(241, 212, 107, 0.72);
+  background: rgba(241, 212, 107, 0.12);
+}
+
+.jump-results-edit {
+  display: grid;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.jump-results-edit label {
+  display: grid;
+  gap: 6px;
+  color: #c9d1df;
+  font-size: 12px;
+}
+
+.jump-results-edit input,
+.jump-results-edit textarea,
+.jump-results-edit select {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid rgba(218, 178, 96, 0.24);
+  border-radius: 10px;
+  background: rgba(5, 10, 16, 0.92);
+  color: #edf3ff;
+}
+
+.jump-results-edit .danger-button {
+  justify-self: start;
+  color: #ffb4b4;
+  border-color: rgba(255, 107, 107, 0.35);
 }

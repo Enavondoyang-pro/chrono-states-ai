@@ -63,6 +63,7 @@ type WorldMapProps = {
   selectedCountry: MapCountrySelection | null;
   activeMapMode: MapModeId;
   onSelectCountry: (country: MapCountrySelection) => void;
+  onOpenRegionalMap?: (countryId: CountryId) => void;
 };
 
 const defaultMapPosition: MapPosition = {
@@ -75,6 +76,7 @@ export function WorldMap({
   selectedCountry,
   activeMapMode,
   onSelectCountry,
+  onOpenRegionalMap,
 }: WorldMapProps) {
   const [mapPosition, setMapPosition] =
     useState<MapPosition>(defaultMapPosition);
@@ -168,6 +170,22 @@ export function WorldMap({
       statusToPlayer: diplomacyState.statusToPlayer,
       profile,
     });
+  }
+
+  function handleCountryClick(geo: MapGeo, country: Country | null) {
+    selectCountry(geo, country);
+  }
+
+  function handleCountryDoubleClick(geo: MapGeo, country: Country | null) {
+    const coreCountryId =
+      country?.id ?? getCoreCountryIdByGeoId(geo.id) ?? null;
+
+    if (coreCountryId && onOpenRegionalMap) {
+      onOpenRegionalMap(coreCountryId);
+      return;
+    }
+
+    selectCountry(geo, country);
   }
 
   return (
@@ -266,7 +284,10 @@ export function WorldMap({
                             fill={mapStyle.fill}
                             stroke={mapStyle.stroke}
                             strokeWidth={mapStyle.strokeWidth}
-                            onClick={() => selectCountry(geo, country)}
+                            onClick={() => handleCountryClick(geo, country)}
+                            onDoubleClick={() =>
+                              handleCountryDoubleClick(geo, country)
+                            }
                             style={{
                               default: {
                                 outline: "none",
@@ -353,8 +374,8 @@ export function WorldMap({
         </div>
 
         <div className="map-overlay map-help">
-          Двигай карту мышью. Края мира повторяются. Слои карты переключаются
-          сверху.
+          Двигай карту мышью. Двойной клик по core-державе открывает региональную
+          карту. Слои карты переключаются сверху.
         </div>
       </div>
     </div>

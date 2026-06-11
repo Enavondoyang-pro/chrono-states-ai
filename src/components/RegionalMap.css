@@ -1,0 +1,55 @@
+.regional-map-shell {
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  min-height: 620px;
+  background:
+    radial-gradient(circle at 50% 30%, rgba(59, 91, 128, 0.45), transparent 42%),
+    linear-gradient(135deg, #0c2333, #08141f);
+}
+
+.regional-map-header {
+  padding: 12px 14px;
+  border-bottom: 1px solid rgba(218, 178, 96, 0.22);
+  background: rgba(6, 11, 18, 0.45);
+}
+
+.regional-map-back {
+  margin-bottom: 6px;
+  padding: 0;
+  border: none;
+  background: none;
+  color: #f1d46b;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.regional-map-header h2 {
+  margin: 0;
+  color: #e8c779;
+  font-size: 17px;
+}
+
+.regional-map-header p {
+  margin: 4px 0 0;
+  color: #9da8ba;
+  font-size: 12px;
+}
+
+.regional-map-canvas {
+  position: relative;
+  min-height: 520px;
+}
+
+.regional-map-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 10px 14px;
+  border-top: 1px solid rgba(218, 178, 96, 0.18);
+  color: #c9d1df;
+  font-size: 11px;
+}
+
+.regional-zone {
+  transition: fill 120ms ease;
+}
