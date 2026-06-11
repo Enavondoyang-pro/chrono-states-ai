@@ -1,0 +1,10 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=ChronoStates AI
+Comment=Grand strategy browser game (Pax Historia style)
+Exec=bash -lc "__PROJECT_DIR__/scripts/start-game.sh"
+Icon=applications-games
+Terminal=true
+Categories=Game;Strategy;
+StartupNotify=true
