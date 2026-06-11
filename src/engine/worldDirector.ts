@@ -6,7 +6,9 @@ import type {
   EventTone,
   GameEvent,
   GameState,
+  JumpForwardDuration,
   MapCountrySelection,
+  PendingAction,
 } from "../types/game";
 
 const LM_STUDIO_API_BASE = "/lmstudio/v1";
@@ -33,6 +35,11 @@ type RunWorldDirectorParams = {
   command: GameCommand;
   selectedTarget: MapCountrySelection | null;
   nextTurn: number;
+  jumpForwardDuration?: JumpForwardDuration;
+  jumpForwardLabel?: string;
+  diplomaticSummary?: string;
+  pendingActions?: PendingAction[];
+  processedCommands?: GameCommand[];
 };
 
 type LmStudioModelsResponse = {
@@ -276,9 +283,16 @@ function buildWorldDirectorUserPrompt(params: RunWorldDirectorParams): string {
 
   return JSON.stringify(
     {
-      task: "Create world reaction for this strategy game command.",
+      task: "Create world reaction for this strategy game command batch.",
       turn: params.nextTurn,
       year: params.gameState.year,
+      date: params.gameState.date,
+      jumpForward: params.jumpForwardLabel
+        ? {
+            duration: params.jumpForwardDuration ?? null,
+            label: params.jumpForwardLabel,
+          }
+        : null,
       playerCountry: playerCountry
         ? {
             id: playerCountry.id,
@@ -300,6 +314,16 @@ function buildWorldDirectorUserPrompt(params: RunWorldDirectorParams): string {
         method: params.command.method,
         description: params.command.description,
       },
+      pendingActions: (params.pendingActions ?? []).map((action) => ({
+        text: truncateForPrompt(action.text, 220),
+        targetName: action.targetName,
+      })),
+      processedCommands: (params.processedCommands ?? []).map((command) => ({
+        type: command.type,
+        targetName: command.targetName,
+        intensity: command.intensity,
+      })),
+      diplomaticSummary: params.diplomaticSummary ?? null,
       selectedTarget,
       coreCountries,
       recentTurns,
@@ -308,6 +332,7 @@ function buildWorldDirectorUserPrompt(params: RunWorldDirectorParams): string {
         "Do not directly rewrite the whole world.",
         "Events must be plausible and short.",
         "Use recentTurns as short-term campaign memory and avoid contradicting it.",
+        "Use diplomaticSummary when evaluating diplomacy.",
         "Escalate or de-escalate consistently with repeated recent actions.",
         "Relation changes are recommendations only.",
         "For non-core countries use targetCountryId null and targetGeoId if known.",

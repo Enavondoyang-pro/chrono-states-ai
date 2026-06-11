@@ -1,32 +1,49 @@
 import { useEffect, useMemo, useState } from "react";
 import "./App.css";
+import { ActionsPanel } from "./components/ActionsPanel";
+import { AdvisorPanel } from "./components/AdvisorPanel";
 import { AiStatusPanel } from "./components/AiStatusPanel";
-import { ActionLensBar } from "./components/ActionLensBar";
 import { CountrySearchPanel } from "./components/CountrySearchPanel";
+import { DiplomaticChatPanel } from "./components/DiplomaticChatPanel";
+import {
+  GameplayDock,
+  type GameplayPanelId,
+} from "./components/GameplayDock";
+import { JumpForwardModal } from "./components/JumpForwardModal";
 import { MapModeBar } from "./components/MapModeBar";
 import { SelectedCountryPanel } from "./components/SelectedCountryPanel";
 import { TurnHistoryPanel } from "./components/TurnHistoryPanel";
+import { formatGameDate } from "./data/jumpForward";
+import { getActionLensPlaceholder } from "./data/mapModes";
+import {
+  queuePlayerAction,
+  removeQueuedAction,
+  updateQueuedAction,
+} from "./engine/actionQueue";
+import {
+  createDiplomaticChatThread,
+  sendAdvisorMessage,
+  sendDiplomaticMessage,
+  setActiveChatId,
+} from "./engine/diplomacyChat";
 import {
   clearSavedGameState,
   loadGameState,
   saveGameState,
 } from "./engine/saveGame";
-import { WorldMap } from "./components/WorldMap";
-import { getMapCountryByGeoId } from "./data/mapCountryRegistry";
-import { getActionLensPlaceholder } from "./data/mapModes";
-import { createWorldCountryProfile } from "./engine/worldProfile";
 import {
   createInitialGameState,
-  detectActionCategory,
-  detectTargetCountryId,
-  getActionCategoryLabel,
   getDiplomaticStatusLabel,
   getPlayerCountry,
   getWorldDiplomacyState,
-  processTurn,
+  jumpForward,
 } from "./engine/simulation";
+import { WorldMap } from "./components/WorldMap";
+import { getMapCountryByGeoId } from "./data/mapCountryRegistry";
+import { createWorldCountryProfile } from "./engine/worldProfile";
 import type {
   ActionLensId,
+  JumpForwardDuration,
   MapCountrySelection,
   MapModeId,
 } from "./types/game";
@@ -36,11 +53,11 @@ function App() {
     return loadGameState() ?? createInitialGameState();
   });
   const [playerAction, setPlayerAction] = useState("");
-  const [mapModeId, setMapModeId] =
-    useState<MapModeId>("political");
-  const [actionLensId, setActionLensId] =
-    useState<ActionLensId>("general");
-  const [isProcessingTurn, setIsProcessingTurn] = useState(false);
+  const [mapModeId, setMapModeId] = useState<MapModeId>("political");
+  const [actionLensId, setActionLensId] = useState<ActionLensId>("general");
+  const [isBusy, setIsBusy] = useState(false);
+  const [activePanel, setActivePanel] = useState<GameplayPanelId>(null);
+  const [isJumpForwardOpen, setIsJumpForwardOpen] = useState(false);
   const [selectedMapCountry, setSelectedMapCountry] =
     useState<MapCountrySelection | null>(null);
 
@@ -123,26 +140,11 @@ function App() {
     );
   }, [actionLensId, selectedCountryForPanel.actionTargetName]);
 
-  const actionCategory = useMemo(() => {
-    return detectActionCategory(playerAction);
-  }, [playerAction]);
+  function togglePanel(panel: Exclude<GameplayPanelId, null>) {
+    setActivePanel((currentPanel) => (currentPanel === panel ? null : panel));
+  }
 
-  const targetCountryId = useMemo(() => {
-    return detectTargetCountryId(playerAction, gameState.countries);
-  }, [playerAction, gameState.countries]);
-
-  const targetCountry = useMemo(() => {
-    return (
-      gameState.countries.find((country) => country.id === targetCountryId) ??
-      null
-    );
-  }, [gameState.countries, targetCountryId]);
-
-  async function handleSubmitTurn() {
-    if (isProcessingTurn) {
-      return;
-    }
-
+  function handleQueueAction() {
     const trimmedAction = playerAction.trim();
 
     if (trimmedAction.length < 10) {
@@ -152,33 +154,125 @@ function App() {
       return;
     }
 
-    setIsProcessingTurn(true);
+    setGameState((currentState) =>
+      queuePlayerAction({
+        gameState: currentState,
+        text: trimmedAction,
+        lensId: actionLensId,
+        targetGeoId: selectedCountryForPanel.geoId,
+        targetCountryId: selectedCountryForPanel.linkedCountryId,
+        targetName: selectedCountryForPanel.actionTargetName,
+      })
+    );
+    setPlayerAction("");
+    setActivePanel("actions");
+  }
+
+  async function handleJumpForward(duration: JumpForwardDuration) {
+    if (isBusy) {
+      return;
+    }
+
+    setIsBusy(true);
 
     try {
-      const nextGameState = await processTurn(
-        gameState,
-        trimmedAction,
-        selectedCountryForPanel
-      );
+      const nextGameState = await jumpForward({
+        currentState: gameState,
+        duration,
+        defaultTarget: selectedCountryForPanel,
+      });
 
       setGameState(nextGameState);
-      setPlayerAction("");
+      setIsJumpForwardOpen(false);
+      setActivePanel(null);
     } catch (error) {
       console.error(error);
       alert(
-        "Произошла ошибка при обработке хода. Игра не должна была сломаться — пришли скрин ошибки, и мы исправим."
+        error instanceof Error
+          ? error.message
+          : "Произошла ошибка при Jump Forward."
       );
     } finally {
-      setIsProcessingTurn(false);
+      setIsBusy(false);
     }
+  }
+
+  async function handleSendDiplomaticMessage(chatId: string, message: string) {
+    if (isBusy) {
+      return;
+    }
+
+    setIsBusy(true);
+
+    try {
+      const nextGameState = await sendDiplomaticMessage({
+        gameState,
+        chatId,
+        playerCountry,
+        messageText: message,
+      });
+
+      setGameState(nextGameState);
+    } catch (error) {
+      console.error(error);
+      alert("Не удалось отправить дипломатическое сообщение.");
+    } finally {
+      setIsBusy(false);
+    }
+  }
+
+  async function handleAskAdvisor(message: string) {
+    if (isBusy) {
+      return;
+    }
+
+    setIsBusy(true);
+
+    try {
+      const nextGameState = await sendAdvisorMessage({
+        gameState,
+        playerCountry,
+        messageText: message,
+      });
+
+      setGameState(nextGameState);
+    } catch (error) {
+      console.error(error);
+      alert("Советник временно недоступен.");
+    } finally {
+      setIsBusy(false);
+    }
+  }
+
+  function handleStartChat(target: MapCountrySelection) {
+    setGameState((currentState) =>
+      createDiplomaticChatThread({
+        gameState: currentState,
+        target,
+      })
+    );
+    setActivePanel("chat");
+  }
+
+  function handleSelectChat(chatId: string) {
+    setGameState((currentState) => setActiveChatId(currentState, chatId));
+    setActivePanel("chat");
+  }
+
+  function handleClearAdvisor() {
+    setGameState((currentState) => ({
+      ...currentState,
+      advisorMessages: [],
+    }));
   }
 
   function insertActionExample(example: string) {
     setPlayerAction(example);
+    setActivePanel("actions");
   }
 
   function handleResetGame() {
-    if (isProcessingTurn) {
+    if (isBusy) {
       return;
     }
 
@@ -186,6 +280,8 @@ function App() {
     setGameState(createInitialGameState());
     setPlayerAction("");
     setSelectedMapCountry(null);
+    setActivePanel(null);
+    setIsJumpForwardOpen(false);
   }
 
   return (
@@ -195,7 +291,7 @@ function App() {
           <div className="brand-icon">✦</div>
           <div>
             <h1>ChronoStates AI</h1>
-            <p>Современная браузерная AI-стратегия</p>
+            <p>Pax Historia-style AI grand strategy</p>
           </div>
         </section>
 
@@ -214,13 +310,21 @@ function App() {
         </section>
 
         <section className="turn-box">
-          <strong>{gameState.year} год</strong>
+          <strong>{formatGameDate(gameState.date)}</strong>
           <span>Ход {gameState.turn}</span>
+          <button
+            className="jump-forward-top-button"
+            type="button"
+            onClick={() => setIsJumpForwardOpen(true)}
+            disabled={isBusy}
+          >
+            ⏩ Jump
+          </button>
           <button
             className="reset-game-button"
             type="button"
             onClick={handleResetGame}
-            disabled={isProcessingTurn}
+            disabled={isBusy}
           >
             Новая партия
           </button>
@@ -260,20 +364,17 @@ function App() {
           <StatLine label="Стабильность" value={playerCountry.stability} />
           <StatLine label="Дипломатия" value={playerCountry.diplomacy} />
 
-          <div className="section-title">Национальные цели</div>
+          <div className="section-title">Pax-цикл</div>
           <ul className="goals">
-            <li>Укрепить экономическую устойчивость</li>
-            <li>Сохранить внутреннюю стабильность</li>
-            <li>Расширить дипломатическое влияние</li>
-            <li>Контролировать риски эскалации</li>
+            <li>Actions — добавить приказы в очередь</li>
+            <li>Chats — вести дипломатию до прыжка</li>
+            <li>Advisor — получить стратегический совет</li>
+            <li>Jump Forward — перемотать время и симулировать мир</li>
           </ul>
         </aside>
 
         <section className="map-panel">
-          <MapModeBar
-            selectedModeId={mapModeId}
-            onSelectMode={setMapModeId}
-          />
+          <MapModeBar selectedModeId={mapModeId} onSelectMode={setMapModeId} />
 
           <WorldMap
             gameState={gameState}
@@ -282,49 +383,30 @@ function App() {
             onSelectCountry={setSelectedMapCountry}
           />
 
-          <div className="action-panel">
-            <div className="action-header">
-              <div>
-                <h2>Ваш ход</h2>
-                <p>
-                  Опишите приказ. LM Studio попробует превратить его в игровую
-                  команду. Если локальный AI недоступен, сработает резервный
-                  интерпретатор.
-                </p>
-              </div>
-
-              <div className="detected-category">
-                Тип: {getActionCategoryLabel(actionCategory)}
-                {targetCountry && <span>Цель: {targetCountry.shortName}</span>}
-              </div>
-            </div>
-
-            <ActionLensBar
-              selectedLensId={actionLensId}
-              targetName={selectedCountryForPanel.actionTargetName}
-              isDisabled={isProcessingTurn}
+          {(activePanel === "actions" || activePanel === null) && (
+            <ActionsPanel
+              gameState={gameState}
+              selectedCountry={selectedCountryForPanel}
+              actionLensId={actionLensId}
+              playerAction={playerAction}
+              actionPlaceholder={actionPlaceholder}
+              isBusy={isBusy}
+              onChangeAction={setPlayerAction}
               onSelectLens={setActionLensId}
               onInsertAction={insertActionExample}
+              onQueueAction={handleQueueAction}
+              onEditQueuedAction={(actionId, text) => {
+                setGameState((currentState) =>
+                  updateQueuedAction(currentState, actionId, text)
+                );
+              }}
+              onRemoveQueuedAction={(actionId) => {
+                setGameState((currentState) =>
+                  removeQueuedAction(currentState, actionId)
+                );
+              }}
             />
-
-            <textarea
-              value={playerAction}
-              onChange={(event) => setPlayerAction(event.target.value)}
-              placeholder={actionPlaceholder}
-              disabled={isProcessingTurn}
-            />
-
-            <div className="action-buttons">
-              <button
-                className="primary-button"
-                type="button"
-                onClick={handleSubmitTurn}
-                disabled={isProcessingTurn}
-              >
-                {isProcessingTurn ? "AI обрабатывает..." : "Отправить действие"}
-              </button>
-            </div>
-          </div>
+          )}
         </section>
 
         <aside className="panel events-panel">
@@ -390,6 +472,50 @@ function App() {
           </div>
         </aside>
       </section>
+
+      <GameplayDock
+        activePanel={activePanel}
+        pendingCount={gameState.pendingActions.length}
+        chatCount={gameState.diplomaticChats.length}
+        isBusy={isBusy}
+        onTogglePanel={togglePanel}
+        onOpenJumpForward={() => setIsJumpForwardOpen(true)}
+      />
+
+      <JumpForwardModal
+        isOpen={isJumpForwardOpen}
+        gameState={gameState}
+        pendingCount={gameState.pendingActions.length}
+        isBusy={isBusy}
+        onClose={() => setIsJumpForwardOpen(false)}
+        onConfirm={handleJumpForward}
+      />
+
+      {activePanel === "chat" && (
+        <DiplomaticChatPanel
+          isOpen
+          gameState={gameState}
+          playerCountry={playerCountry}
+          selectedCountry={selectedCountryForPanel}
+          isBusy={isBusy}
+          onClose={() => setActivePanel(null)}
+          onStartChat={handleStartChat}
+          onSelectChat={handleSelectChat}
+          onSendMessage={handleSendDiplomaticMessage}
+        />
+      )}
+
+      {activePanel === "advisor" && (
+        <AdvisorPanel
+          isOpen
+          gameState={gameState}
+          playerCountry={playerCountry}
+          isBusy={isBusy}
+          onClose={() => setActivePanel(null)}
+          onAskAdvisor={handleAskAdvisor}
+          onClearAdvisor={handleClearAdvisor}
+        />
+      )}
     </main>
   );
 }

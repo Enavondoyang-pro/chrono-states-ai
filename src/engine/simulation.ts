@@ -1,4 +1,5 @@
 import { initialCountries, initialEvents } from "../data/countries";
+import { getJumpForwardOption } from "../data/jumpForward";
 import {
   getCoreCountryIdByGeoId,
   getMapCountryByCoreCountryId,
@@ -9,6 +10,13 @@ import {
   getGameCommandTypeLabel,
   type GameCommand,
 } from "./commands";
+import { clearQueuedActions, queuePlayerAction } from "./actionQueue";
+import { getRecentDiplomaticSummary } from "./diplomacyChat";
+import {
+  advanceGameDateByDuration,
+  createInitialGameDate,
+  getYearFromGameDate,
+} from "./gameDate";
 import { interpretPlayerActionWithLmStudioFallback } from "./lmStudioClient";
 import {
   detectActionCategory,
@@ -25,8 +33,10 @@ import type {
   DiplomaticStatus,
   GameEvent,
   GameState,
+  JumpForwardDuration,
   MapCountrySelection,
   AiDiagnostics,
+  PendingAction,
   TurnHistoryEntry,
   WorldCountryDynamicState,
 } from "../types/game";
@@ -39,9 +49,14 @@ export function createInitialGameState(): GameState {
   return {
     turn: 1,
     year: 2026,
+    date: createInitialGameDate(2026),
     playerCountryId: "russia",
     countries: structuredClone(initialCountries),
     worldDiplomacy: {},
+    pendingActions: [],
+    diplomaticChats: [],
+    activeChatId: null,
+    advisorMessages: [],
     aiDiagnostics: {
       lastCommand: null,
       lastWorldDirector: null,
@@ -115,106 +130,156 @@ export function getDiplomaticStatusLabel(status: DiplomaticStatus): string {
   return "Война";
 }
 
-export async function processTurn(
-  currentState: GameState,
-  playerAction: string,
-  selectedTarget: MapCountrySelection | null
-): Promise<GameState> {
-  const command = normalizeCommandTarget(
-    await interpretPlayerActionWithLmStudioFallback({
-      turn: currentState.turn,
-      playerText: playerAction,
-      selectedTarget,
-      countries: currentState.countries,
-    }),
-    currentState,
-    selectedTarget
-  );
+export async function jumpForward(params: {
+  currentState: GameState;
+  duration: JumpForwardDuration;
+  defaultTarget: MapCountrySelection | null;
+}): Promise<GameState> {
+  const { currentState, duration, defaultTarget } = params;
 
-  if (command.needsTarget && !commandHasTarget(command)) {
-    const warningEvents = createTurnEvents({
-      turn: currentState.turn,
-      command,
-      countries: currentState.countries,
-    });
-
-    return {
-      ...currentState,
-      aiDiagnostics: {
-        ...currentState.aiDiagnostics,
-        lastCommand: createCommandDiagnostics(command, currentState.turn),
-      },
-      events: [...warningEvents, ...currentState.events],
-    };
+  if (currentState.pendingActions.length === 0) {
+    throw new Error(
+      "Добавьте хотя бы один приказ в очередь перед Jump Forward."
+    );
   }
 
+  const jumpOption = getJumpForwardOption(duration);
   const nextTurn = currentState.turn + 1;
-  const nextYear =
-    nextTurn % 4 === 0 ? currentState.year + 1 : currentState.year;
+  const nextDate = advanceGameDateByDuration(currentState.date, duration);
+  const nextYear = getYearFromGameDate(nextDate);
 
-  const countriesAfterPlayerAction = currentState.countries.map((country) => {
-    if (country.id !== currentState.playerCountryId) {
-      return { ...country };
+  let countries = currentState.countries.map((country) => ({ ...country }));
+  let worldDiplomacy = { ...currentState.worldDiplomacy };
+  const processedCommands: GameCommand[] = [];
+  const allEvents: GameEvent[] = [];
+
+  for (const pendingAction of currentState.pendingActions) {
+    const selectedTarget = buildTargetFromPendingAction(
+      pendingAction,
+      defaultTarget
+    );
+
+    const command = normalizeCommandTarget(
+      await interpretPlayerActionWithLmStudioFallback({
+        turn: currentState.turn,
+        playerText: pendingAction.text,
+        selectedTarget,
+        countries: currentState.countries,
+      }),
+      currentState,
+      selectedTarget
+    );
+
+    processedCommands.push(command);
+
+    if (command.needsTarget && !commandHasTarget(command)) {
+      allEvents.push(
+        ...createTurnEvents({
+          turn: currentState.turn,
+          command,
+          countries: currentState.countries,
+        })
+      );
+      continue;
     }
 
-    return applyPlayerCommand(country, command);
-  });
+    countries = countries.map((country) => {
+      if (country.id !== currentState.playerCountryId) {
+        return { ...country };
+      }
 
-  const countriesAfterCoreReaction = simulateCoreWorldReaction({
-    countries: countriesAfterPlayerAction,
-    playerCountryId: currentState.playerCountryId,
-    command,
-  });
+      return applyPlayerCommand(country, command);
+    });
 
-  const worldDiplomacyAfterCoreReaction = simulateWorldTargetReaction({
-    currentWorldDiplomacy: currentState.worldDiplomacy,
-    selectedTarget,
-    command,
-    nextTurn,
-  });
+    countries = simulateCoreWorldReaction({
+      countries,
+      playerCountryId: currentState.playerCountryId,
+      command,
+    });
+
+    worldDiplomacy = simulateWorldTargetReaction({
+      currentWorldDiplomacy: worldDiplomacy,
+      selectedTarget,
+      command,
+      nextTurn,
+    });
+  }
+
+  const primaryCommand = processedCommands[processedCommands.length - 1];
+
+  if (!primaryCommand) {
+    throw new Error("Не удалось обработать приказы.");
+  }
 
   const worldDirectorResult = await runWorldDirectorWithFallback({
     gameState: currentState,
-    command,
-    selectedTarget,
+    command: primaryCommand,
+    selectedTarget: defaultTarget,
     nextTurn,
+    jumpForwardDuration: duration,
+    jumpForwardLabel: jumpOption.label,
+    diplomaticSummary: getRecentDiplomaticSummary(currentState),
+    pendingActions: currentState.pendingActions,
+    processedCommands,
   });
 
-  const countriesAfterDirector = applyDirectorRelationChangesToCoreCountries({
-    countries: countriesAfterCoreReaction,
+  countries = applyDirectorRelationChangesToCoreCountries({
+    countries,
     relationChanges: worldDirectorResult.relationChanges,
     playerCountryId: currentState.playerCountryId,
   });
 
-  const worldDiplomacyAfterDirector = applyDirectorRelationChangesToWorldDiplomacy({
-    currentWorldDiplomacy: worldDiplomacyAfterCoreReaction,
+  worldDiplomacy = applyDirectorRelationChangesToWorldDiplomacy({
+    currentWorldDiplomacy: worldDiplomacy,
     relationChanges: worldDirectorResult.relationChanges,
     nextTurn,
   });
 
-  const commandEvents = createTurnEvents({
-    turn: nextTurn,
-    command,
-    countries: currentState.countries,
-  });
+  for (const command of processedCommands) {
+    allEvents.push(
+      ...createTurnEvents({
+        turn: nextTurn,
+        command,
+        countries: currentState.countries,
+      })
+    );
+  }
+
+  allEvents.push(
+    {
+      id: `turn-${nextTurn}-jump-forward`,
+      turn: nextTurn,
+      title: "Jump Forward",
+      text: `Время перемотано на ${jumpOption.label}. Обработано приказов: ${currentState.pendingActions.length}.`,
+      tone: "neutral",
+    },
+    ...worldDirectorResult.events
+  );
+
+  const combinedActionText = currentState.pendingActions
+    .map((action, index) => `${index + 1}. ${action.text}`)
+    .join("\n");
+
   const turnHistoryEntry = createTurnHistoryEntry({
     turn: nextTurn,
     year: nextYear,
-    playerAction,
-    command,
-    selectedTarget,
+    playerAction: combinedActionText,
+    command: primaryCommand,
+    selectedTarget: defaultTarget,
     worldDirectorResult,
-    events: [...commandEvents, ...worldDirectorResult.events],
+    events: allEvents,
+    jumpForwardLabel: jumpOption.label,
   });
 
-  return {
+  const nextState = clearQueuedActions({
     ...currentState,
     turn: nextTurn,
     year: nextYear,
-    countries: countriesAfterDirector,
-    worldDiplomacy: worldDiplomacyAfterDirector,
+    date: nextDate,
+    countries,
+    worldDiplomacy,
     aiDiagnostics: {
-      lastCommand: createCommandDiagnostics(command, nextTurn),
+      lastCommand: createCommandDiagnostics(primaryCommand, nextTurn),
       lastWorldDirector: createWorldDirectorDiagnostics(
         worldDirectorResult,
         nextTurn
@@ -224,11 +289,50 @@ export async function processTurn(
       turnHistoryEntry,
       ...currentState.turnHistory,
     ].slice(0, TURN_HISTORY_LIMIT),
-    events: [
-      ...commandEvents,
-      ...worldDirectorResult.events,
-      ...currentState.events,
-    ],
+    events: [...allEvents, ...currentState.events],
+  });
+
+  return nextState;
+}
+
+/** @deprecated Используйте queuePlayerAction + jumpForward */
+export async function processTurn(
+  currentState: GameState,
+  playerAction: string,
+  selectedTarget: MapCountrySelection | null
+): Promise<GameState> {
+  const queuedState = queuePlayerAction({
+    gameState: currentState,
+    text: playerAction,
+    lensId: "general",
+    targetGeoId: selectedTarget?.geoId ?? null,
+    targetCountryId: selectedTarget?.linkedCountryId ?? null,
+    targetName: selectedTarget?.actionTargetName ?? null,
+  });
+
+  return jumpForward({
+    currentState: queuedState,
+    duration: "1month",
+    defaultTarget: selectedTarget,
+  });
+}
+
+function buildTargetFromPendingAction(
+  pendingAction: PendingAction,
+  defaultTarget: MapCountrySelection | null
+): MapCountrySelection | null {
+  if (!pendingAction.targetName) {
+    return defaultTarget;
+  }
+
+  if (!defaultTarget) {
+    return null;
+  }
+
+  return {
+    ...defaultTarget,
+    actionTargetName: pendingAction.targetName,
+    linkedCountryId: pendingAction.targetCountryId,
   };
 }
 
@@ -831,6 +935,7 @@ function createTurnHistoryEntry(params: {
   selectedTarget: MapCountrySelection | null;
   worldDirectorResult: Awaited<ReturnType<typeof runWorldDirectorWithFallback>>;
   events: GameEvent[];
+  jumpForwardLabel?: string;
 }): TurnHistoryEntry {
   const {
     turn,
@@ -840,13 +945,16 @@ function createTurnHistoryEntry(params: {
     selectedTarget,
     worldDirectorResult,
     events,
+    jumpForwardLabel,
   } = params;
 
   return {
     id: `turn-history-${turn}-${command.id}`,
     turn,
     year,
-    playerAction,
+    playerAction: jumpForwardLabel
+      ? `[Jump Forward: ${jumpForwardLabel}]\n${playerAction}`
+      : playerAction,
     commandType: command.type,
     commandSource: command.source,
     commandFallbackReason: command.fallbackReason ?? null,

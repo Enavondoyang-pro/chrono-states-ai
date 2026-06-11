@@ -1,0 +1,130 @@
+.actions-panel {
+  padding: 12px;
+  border-top: 1px solid rgba(218, 178, 96, 0.2);
+  background: rgba(4, 9, 15, 0.72);
+}
+
+.actions-panel-header {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+.actions-panel-kicker {
+  display: block;
+  color: #f1d46b;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.actions-panel-header h2 {
+  margin: 4px 0 0;
+  color: #f1d46b;
+  font-size: 20px;
+}
+
+.actions-panel-header p {
+  margin: 4px 0 0;
+  color: #9da8ba;
+  font-size: 12px;
+}
+
+.actions-panel-meta {
+  display: grid;
+  place-items: center;
+  min-width: 72px;
+  padding: 8px 10px;
+  border: 1px solid rgba(218, 178, 96, 0.28);
+  border-radius: 12px;
+  background: rgba(218, 178, 96, 0.08);
+}
+
+.actions-panel-meta strong {
+  color: #f1d46b;
+  font-size: 20px;
+}
+
+.actions-panel-meta span {
+  color: #9da8ba;
+  font-size: 10px;
+}
+
+.actions-panel textarea {
+  width: 100%;
+  min-height: 94px;
+  resize: vertical;
+  padding: 12px;
+  border: 1px solid rgba(105, 127, 155, 0.28);
+  border-radius: 12px;
+  color: #edf3ff;
+  background: rgba(2, 6, 12, 0.8);
+  outline: none;
+}
+
+.actions-panel textarea:focus {
+  border-color: rgba(232, 199, 121, 0.72);
+  box-shadow: 0 0 0 2px rgba(232, 199, 121, 0.08);
+}
+
+.actions-panel-toolbar {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  align-items: center;
+  margin-top: 10px;
+}
+
+.actions-panel-toolbar .primary-button {
+  min-width: 180px;
+}
+
+.actions-queue {
+  display: grid;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.actions-queue-title {
+  color: #f1d46b;
+  font-size: 12px;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+
+.actions-queue-empty {
+  margin: 12px 0 0;
+  color: #9da8ba;
+  font-size: 12px;
+}
+
+.actions-queue-item {
+  padding: 10px;
+  border: 1px solid rgba(105, 127, 155, 0.24);
+  border-radius: 12px;
+  background: rgba(18, 31, 47, 0.84);
+}
+
+.actions-queue-item-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.actions-queue-item-head strong {
+  color: #edf3ff;
+  font-size: 12px;
+}
+
+.actions-queue-item-head button {
+  padding: 4px 8px;
+  font-size: 10px;
+}
+
+.actions-queue-item textarea {
+  min-height: 72px;
+}
