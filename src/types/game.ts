@@ -1,3 +1,11 @@
+import type { GamePresetId } from "../data/presets";
+
+export type { GamePresetId };
+
+export type CustomPresetId = `custom-${string}`;
+
+export type PresetRef = GamePresetId | CustomPresetId;
+
 export type CountryId =
   | "russia"
   | "germany"
@@ -175,15 +183,87 @@ export type TurnHistoryEntry = {
   relationChanges: TurnHistoryRelationChange[];
 };
 
+export type GameDate = {
+  year: number;
+  month: number;
+  day: number;
+};
+
+export type JumpForwardDuration =
+  | "1week"
+  | "2weeks"
+  | "1month"
+  | "3months"
+  | "6months"
+  | "1year";
+
+export type PendingAction = {
+  id: string;
+  text: string;
+  lensId: ActionLensId;
+  targetGeoId: MapGeoId | null;
+  targetCountryId: CountryId | null;
+  targetName: string | null;
+  queuedAtTurn: number;
+  createdAt: number;
+};
+
+export type ChatMessageRole = "player" | "nation" | "advisor";
+
+export type ChatMessage = {
+  id: string;
+  role: ChatMessageRole;
+  authorName: string;
+  content: string;
+  turn: number;
+  createdAt: number;
+};
+
+export type DiplomaticChatThread = {
+  id: string;
+  targetGeoId: MapGeoId | null;
+  targetCountryId: CountryId | null;
+  targetName: string;
+  participantNames: string[];
+  isGroup: boolean;
+  messages: ChatMessage[];
+  lastActivityTurn: number;
+};
+
+export type AdvisorMessage = {
+  id: string;
+  role: "player" | "advisor";
+  content: string;
+  turn: number;
+  createdAt: number;
+};
+
+export type GameSnapshot = {
+  id: string;
+  label: string;
+  turn: number;
+  date: GameDate;
+  savedAt: number;
+  state: Omit<GameState, "snapshots">;
+};
+
 export type GameState = {
   turn: number;
   year: number;
+  date: GameDate;
+  presetId: PresetRef;
   playerCountryId: CountryId;
   countries: Country[];
   worldDiplomacy: Record<MapGeoId, WorldCountryDynamicState>;
+  mapOwnership: Partial<Record<MapGeoId, CountryId>>;
+  pendingActions: PendingAction[];
+  diplomaticChats: DiplomaticChatThread[];
+  activeChatId: string | null;
+  advisorMessages: AdvisorMessage[];
   aiDiagnostics: AiDiagnostics;
   turnHistory: TurnHistoryEntry[];
   events: GameEvent[];
+  snapshots: GameSnapshot[];
 };
 
 export type MapCountrySelection = {

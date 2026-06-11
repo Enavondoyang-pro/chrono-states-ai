@@ -1,0 +1,16 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=ChronoStates AI
+Name[ru]=ChronoStates AI — Играть
+GenericName=Grand Strategy Game
+GenericName[ru]=Grand Strategy игра
+Comment=Start ChronoStates AI
+Comment[ru]=Запустить ChronoStates AI
+Exec=bash -lc "cd '__PROJECT_DIR__' && npm start"
+Path=__PROJECT_DIR__
+Icon=applications-games
+Terminal=true
+Categories=Game;Strategy;
+StartupNotify=true
+Keywords=game;strategy;chrono;pax;

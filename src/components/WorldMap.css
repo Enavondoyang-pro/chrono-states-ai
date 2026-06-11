@@ -248,6 +248,28 @@
   font-size: 12px;
 }
 
+.world-country-occupied {
+  stroke-dasharray: 4 3;
+}
+
+.map-city {
+  stroke: rgba(8, 14, 22, 0.85);
+  stroke-width: 1.4px;
+}
+
+.map-city-capital {
+  stroke: rgba(241, 212, 107, 0.9);
+  stroke-width: 1.8px;
+}
+
+.map-city-label {
+  fill: #edf3ff;
+  stroke: rgba(8, 14, 22, 0.92);
+  stroke-width: 3px;
+  paint-order: stroke;
+  pointer-events: none;
+}
+
 .map-controls {
   position: absolute;
   right: 14px;

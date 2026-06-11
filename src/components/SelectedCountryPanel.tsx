@@ -8,17 +8,19 @@ import {
   getWorldRegionLabel,
 } from "../engine/worldProfile";
 import { getDiplomaticStatusLabel } from "../engine/simulation";
-import type { MapCountrySelection } from "../types/game";
+import type { CountryId, MapCountrySelection } from "../types/game";
 import "./SelectedCountryPanel.css";
 
 type SelectedCountryPanelProps = {
   selectedCountry: MapCountrySelection;
   onInsertAction: (action: string) => void;
+  onOpenRegionalMap?: (countryId: CountryId) => void;
 };
 
 export function SelectedCountryPanel({
   selectedCountry,
   onInsertAction,
+  onOpenRegionalMap,
 }: SelectedCountryPanelProps) {
   const profile = selectedCountry.profile;
   const isPlayer = selectedCountry.statusToPlayer === "player";
@@ -94,6 +96,19 @@ export function SelectedCountryPanel({
       </div>
 
       <div className="selected-country-actions">
+        {selectedCountry.isCoreCountry &&
+          selectedCountry.linkedCountryId &&
+          onOpenRegionalMap && (
+            <button
+              type="button"
+              onClick={() =>
+                onOpenRegionalMap(selectedCountry.linkedCountryId!)
+              }
+            >
+              Региональная карта
+            </button>
+          )}
+
         <button
           type="button"
           disabled={isPlayer}

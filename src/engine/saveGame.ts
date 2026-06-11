@@ -1,25 +1,33 @@
+import { createInitialGameDate } from "./gameDate";
+import type { PresetRef } from "../types/game";
 import type {
+  AdvisorMessage,
   AiDiagnostics,
   AiDiagnosticsEntry,
   AiCommandSource,
   AiWorldDirectorSource,
+  ChatMessage,
   Country,
   CountryId,
+  DiplomaticChatThread,
   DiplomaticStatus,
   EventTone,
+  GameDate,
   GameEvent,
+  GameSnapshot,
   GameState,
+  PendingAction,
   TurnHistoryEntry,
   TurnHistoryRelationChange,
   WorldCountryDynamicState,
 } from "../types/game";
 
-export const SAVE_VERSION = 1;
+export const SAVE_VERSION = 4;
 
 const SAVE_STORAGE_KEY = "chrono-states-ai:save-game";
 
 type SavedGameEnvelope = {
-  version: typeof SAVE_VERSION;
+  version: number;
   gameState: unknown;
 };
 
@@ -129,13 +137,15 @@ function getLocalStorage(): Storage | null {
 function isSavedGameEnvelope(value: unknown): value is SavedGameEnvelope {
   return (
     isRecord(value) &&
-    value.version === SAVE_VERSION &&
+    (value.version === 1 ||
+      value.version === 2 ||
+      value.version === SAVE_VERSION) &&
     "gameState" in value
   );
 }
 
 function normalizeGameState(value: unknown): GameState | null {
-  if (!isGameState(value)) {
+  if (!isRecord(value)) {
     return null;
   }
 
@@ -145,19 +155,98 @@ function normalizeGameState(value: unknown): GameState | null {
     return null;
   }
 
+  if (!isLegacyGameStateCore(value)) {
+    return null;
+  }
+
   return {
-    ...value,
+    turn: value.turn,
+    year: value.year,
+    date: getGameDate(value),
+    presetId: getPresetId(value),
+    playerCountryId: value.playerCountryId,
+    countries: value.countries,
+    worldDiplomacy: value.worldDiplomacy,
+    mapOwnership: getMapOwnership(value),
+    pendingActions: getPendingActions(value),
+    diplomaticChats: getDiplomaticChats(value),
+    activeChatId: getActiveChatId(value),
+    advisorMessages: getAdvisorMessages(value),
+    aiDiagnostics: value.aiDiagnostics,
     turnHistory,
+    events: value.events,
+    snapshots: getSnapshots(value),
   };
 }
 
-function isGameState(value: unknown): value is Omit<GameState, "turnHistory"> & {
-  turnHistory?: unknown;
-} {
+function getPresetId(value: Record<string, unknown>): PresetRef {
+  if (
+    value.presetId === "modern-multipolar-2026" ||
+    value.presetId === "europe-tension-2026"
+  ) {
+    return value.presetId;
+  }
+
+  if (typeof value.presetId === "string" && value.presetId.startsWith("custom-")) {
+    return value.presetId as PresetRef;
+  }
+
+  return "modern-multipolar-2026";
+}
+
+function getMapOwnership(
+  value: Record<string, unknown>
+): Partial<Record<string, CountryId>> {
+  if (!isRecord(value.mapOwnership)) {
+    return {};
+  }
+
+  const ownership: Partial<Record<string, CountryId>> = {};
+
+  for (const [geoId, ownerId] of Object.entries(value.mapOwnership)) {
+    if (isCountryId(ownerId)) {
+      ownership[geoId] = ownerId;
+    }
+  }
+
+  return ownership;
+}
+
+function getSnapshots(value: Record<string, unknown>): GameSnapshot[] {
+  if (!Array.isArray(value.snapshots)) {
+    return [];
+  }
+
+  return value.snapshots.filter(isGameSnapshot);
+}
+
+function isGameSnapshot(value: unknown): value is GameSnapshot {
   if (!isRecord(value)) {
     return false;
   }
 
+  if (!isRecord(value.state)) {
+    return false;
+  }
+
+  return (
+    isString(value.id) &&
+    isString(value.label) &&
+    isFiniteNumber(value.turn) &&
+    isGameDate(value.date) &&
+    isFiniteNumber(value.savedAt)
+  );
+}
+
+function isLegacyGameStateCore(
+  value: Record<string, unknown>
+): value is Omit<GameState, "turnHistory" | "date" | "pendingActions" | "diplomaticChats" | "activeChatId" | "advisorMessages"> & {
+  date?: unknown;
+  pendingActions?: unknown;
+  diplomaticChats?: unknown;
+  activeChatId?: unknown;
+  advisorMessages?: unknown;
+} {
   return (
     isFiniteNumber(value.turn) &&
     isFiniteNumber(value.year) &&
@@ -168,6 +257,127 @@ function isGameState(value: unknown): value is Omit<GameState, "turnHistory"> & 
     isAiDiagnostics(value.aiDiagnostics) &&
     Array.isArray(value.events) &&
     value.events.every(isGameEvent)
+  );
+}
+
+function getGameDate(value: Record<string, unknown>): GameDate {
+  if (isGameDate(value.date)) {
+    return value.date;
+  }
+
+  return createInitialGameDate(
+    typeof value.year === "number" ? value.year : 2026
+  );
+}
+
+function getPendingActions(value: Record<string, unknown>): PendingAction[] {
+  if (!Array.isArray(value.pendingActions)) {
+    return [];
+  }
+
+  return value.pendingActions.filter(isPendingAction);
+}
+
+function getDiplomaticChats(
+  value: Record<string, unknown>
+): DiplomaticChatThread[] {
+  if (!Array.isArray(value.diplomaticChats)) {
+    return [];
+  }
+
+  return value.diplomaticChats.filter(isDiplomaticChatThread);
+}
+
+function getActiveChatId(value: Record<string, unknown>): string | null {
+  if (value.activeChatId === null) {
+    return null;
+  }
+
+  return isString(value.activeChatId) ? value.activeChatId : null;
+}
+
+function getAdvisorMessages(value: Record<string, unknown>): AdvisorMessage[] {
+  if (!Array.isArray(value.advisorMessages)) {
+    return [];
+  }
+
+  return value.advisorMessages.filter(isAdvisorMessage);
+}
+
+function isGameDate(value: unknown): value is GameDate {
+  if (!isRecord(value)) {
+    return false;
+  }
+
+  return (
+    isFiniteNumber(value.year) &&
+    isFiniteNumber(value.month) &&
+    isFiniteNumber(value.day)
+  );
+}
+
+function isPendingAction(value: unknown): value is PendingAction {
+  if (!isRecord(value)) {
+    return false;
+  }
+
+  return (
+    isString(value.id) &&
+    isString(value.text) &&
+    isString(value.lensId) &&
+    (value.targetGeoId === null || isString(value.targetGeoId)) &&
+    (value.targetCountryId === null || isCountryId(value.targetCountryId)) &&
+    (value.targetName === null || isString(value.targetName)) &&
+    isFiniteNumber(value.queuedAtTurn) &&
+    isFiniteNumber(value.createdAt)
+  );
+}
+
+function isChatMessage(value: unknown): value is ChatMessage {
+  if (!isRecord(value)) {
+    return false;
+  }
+
+  return (
+    isString(value.id) &&
+    (value.role === "player" || value.role === "nation" || value.role === "advisor") &&
+    isString(value.authorName) &&
+    isString(value.content) &&
+    isFiniteNumber(value.turn) &&
+    isFiniteNumber(value.createdAt)
+  );
+}
+
+function isDiplomaticChatThread(value: unknown): value is DiplomaticChatThread {
+  if (!isRecord(value)) {
+    return false;
+  }
+
+  return (
+    isString(value.id) &&
+    (value.targetGeoId === null || isString(value.targetGeoId)) &&
+    (value.targetCountryId === null || isCountryId(value.targetCountryId)) &&
+    isString(value.targetName) &&
+    Array.isArray(value.participantNames) &&
+    value.participantNames.every(isString) &&
+    typeof value.isGroup === "boolean" &&
+    Array.isArray(value.messages) &&
+    value.messages.every(isChatMessage) &&
+    isFiniteNumber(value.lastActivityTurn)
+  );
+}
+
+function isAdvisorMessage(value: unknown): value is AdvisorMessage {
+  if (!isRecord(value)) {
+    return false;
+  }
+
+  return (
+    isString(value.id) &&
+    (value.role === "player" || value.role === "advisor") &&
+    isString(value.content) &&
+    isFiniteNumber(value.turn) &&
+    isFiniteNumber(value.createdAt)
   );
 }
 

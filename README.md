@@ -1,3 +1,41 @@
+# ChronoStates AI
+
+Grand strategy browser game inspired by Pax Historia.
+
+## Quick start
+
+```bash
+npm install
+```
+
+After `npm install`, a desktop shortcut **ChronoStates AI — Играть** is created automatically (Linux).
+
+Double-click it to play. Or run:
+
+```bash
+npm start
+```
+
+Open **http://localhost:5173** in your browser.
+
+Full guide (Russian): **[ИГРАТЬ.md](./ИГРАТЬ.md)** — LM Studio setup and troubleshooting.
+
+To recreate the desktop shortcut manually:
+
+```bash
+npm run setup-desktop
+```
+
+## LM Studio (optional AI)
+
+1. Install [LM Studio](https://lmstudio.ai) and load a chat model.
+2. Start **Local Server** on port **1234**.
+3. Start the game — requests go through Vite proxy (`/lmstudio` → `127.0.0.1:1234`).
+
+The game works without LM Studio in fallback mode (`local-rules`).
+
+---
+
 # React + TypeScript + Vite
 
 This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.

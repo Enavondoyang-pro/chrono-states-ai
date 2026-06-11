@@ -14,12 +14,18 @@ import {
   normalizeMapGeoId,
 } from "../data/mapCountryRegistry";
 import { getMapModeDefinition } from "../data/mapModes";
+import { getCitiesForMapView } from "../data/mapCities";
 import { getCountryMapStyle } from "../engine/mapStyling";
+import {
+  getEffectiveMapOwner,
+  isTerritoryOccupied,
+} from "../engine/mapTerritory";
 import { createWorldCountryProfile } from "../engine/worldProfile";
 import { getWorldDiplomacyState } from "../engine/simulation";
 import { MapLegend } from "./MapLegend";
 import type {
   Country,
+  CountryId,
   GameState,
   MapModeId,
   MapCountrySelection,
@@ -57,6 +63,7 @@ type WorldMapProps = {
   selectedCountry: MapCountrySelection | null;
   activeMapMode: MapModeId;
   onSelectCountry: (country: MapCountrySelection) => void;
+  onOpenRegionalMap?: (countryId: CountryId) => void;
 };
 
 const defaultMapPosition: MapPosition = {
@@ -69,21 +76,30 @@ export function WorldMap({
   selectedCountry,
   activeMapMode,
   onSelectCountry,
+  onOpenRegionalMap,
 }: WorldMapProps) {
   const [mapPosition, setMapPosition] =
     useState<MapPosition>(defaultMapPosition);
   const mapMode = getMapModeDefinition(activeMapMode);
 
   function getCountryByGeoId(geoId: unknown): Country | null {
-    const countryId = getCoreCountryIdByGeoId(geoId);
+    const normalizedGeoId = normalizeMapGeoId(geoId);
+    const effectiveOwnerId =
+      getEffectiveMapOwner(gameState, normalizedGeoId) ??
+      getCoreCountryIdByGeoId(geoId);
 
-    if (!countryId) {
+    if (!effectiveOwnerId) {
       return null;
     }
 
     return (
-      gameState.countries.find((country) => country.id === countryId) ?? null
+      gameState.countries.find((country) => country.id === effectiveOwnerId) ??
+      null
     );
+  }
+
+  function getDefaultCountryIdByGeoId(geoId: unknown): CountryId | null {
+    return getCoreCountryIdByGeoId(geoId);
   }
 
   function handleMoveEnd(nextPosition: MapPosition) {
@@ -156,6 +172,22 @@ export function WorldMap({
     });
   }
 
+  function handleCountryClick(geo: MapGeo, country: Country | null) {
+    selectCountry(geo, country);
+  }
+
+  function handleCountryDoubleClick(geo: MapGeo, country: Country | null) {
+    const coreCountryId =
+      country?.id ?? getCoreCountryIdByGeoId(geo.id) ?? null;
+
+    if (coreCountryId && onOpenRegionalMap) {
+      onOpenRegionalMap(coreCountryId);
+      return;
+    }
+
+    selectCountry(geo, country);
+  }
+
   return (
     <div className="world-map-shell">
       <div className="world-map-header">
@@ -202,25 +234,35 @@ export function WorldMap({
                         const geo = rawGeo as unknown as MapGeo;
                         const normalizedGeoId = normalizeMapGeoId(geo.id);
                         const mapCountry = getMapCountryByGeoId(normalizedGeoId);
+                        const defaultCountryId = getDefaultCountryIdByGeoId(geo.id);
+                        const effectiveOwnerId = getEffectiveMapOwner(
+                          gameState,
+                          normalizedGeoId
+                        );
                         const country = getCountryByGeoId(geo.id);
                         const diplomacyState = getWorldDiplomacyState(
                           gameState,
                           normalizedGeoId,
-                          country?.id ?? null
+                          defaultCountryId ?? country?.id ?? null
                         );
                         const profile = createProfileForGeo(geo, country);
+                        const occupied = isTerritoryOccupied(
+                          gameState,
+                          normalizedGeoId
+                        );
 
                         const isCoreCountry =
-                          mapCountry?.isCoreCountry ?? country !== null;
+                          mapCountry?.isCoreCountry ?? defaultCountryId !== null;
                         const isPlayerCountry =
-                          country?.id === gameState.playerCountryId;
+                          (effectiveOwnerId ?? defaultCountryId) ===
+                          gameState.playerCountryId;
                         const isSelected =
                           selectedCountry?.geoId === normalizedGeoId;
                         const mapStyle = getCountryMapStyle({
                           mapModeId: activeMapMode,
                           geoId: normalizedGeoId,
                           coreCountryId:
-                            country?.id ?? mapCountry?.coreCountryId ?? null,
+                            defaultCountryId ?? mapCountry?.coreCountryId ?? null,
                           relationToPlayer:
                             diplomacyState.relationToPlayer,
                           statusToPlayer:
@@ -230,6 +272,8 @@ export function WorldMap({
                           isCoreCountry,
                           isSelected,
                           zoom: mapPosition.zoom,
+                          isOccupied: occupied,
+                          occupyingCountryId: effectiveOwnerId,
                         });
 
                         return (
@@ -240,7 +284,10 @@ export function WorldMap({
                             fill={mapStyle.fill}
                             stroke={mapStyle.stroke}
                             strokeWidth={mapStyle.strokeWidth}
-                            onClick={() => selectCountry(geo, country)}
+                            onClick={() => handleCountryClick(geo, country)}
+                            onDoubleClick={() =>
+                              handleCountryDoubleClick(geo, country)
+                            }
                             style={{
                               default: {
                                 outline: "none",
@@ -296,7 +343,11 @@ export function WorldMap({
                           />
                         );
                       })}
-                      <CityLayer copyOffset={copyOffset} />
+                      <CityLayer
+                        copyOffset={copyOffset}
+                        gameState={gameState}
+                        zoom={mapPosition.zoom}
+                      />
                     </g>
                   ))}
                 </>
@@ -323,8 +374,8 @@ export function WorldMap({
         </div>
 
         <div className="map-overlay map-help">
-          Двигай карту мышью. Края мира повторяются. Слои карты переключаются
-          сверху.
+          Двигай карту мышью. Двойной клик по core-державе открывает региональную
+          карту. Слои карты переключаются сверху.
         </div>
       </div>
     </div>
@@ -373,10 +424,54 @@ function CountryLabel({
   );
 }
 
-function CityLayer({ copyOffset }: { copyOffset: number }) {
+function CityLayer({
+  copyOffset,
+  gameState,
+  zoom,
+}: {
+  copyOffset: number;
+  gameState: GameState;
+  zoom: number;
+}) {
   void copyOffset;
-  // Reserved for a future zoom-filtered city layer tied to the same world wrap.
-  return null;
+  const cities = getCitiesForMapView(zoom);
+  const scale = 1 / zoom;
+
+  return (
+    <>
+      {cities.map((city) => {
+        const ownerId =
+          getEffectiveMapOwner(gameState, city.geoId) ?? city.ownerCountryId;
+
+        return (
+          <Marker key={`city-${copyOffset}-${city.id}`} coordinates={city.coordinates}>
+            <g className="map-city-marker" transform={`scale(${scale})`}>
+              <circle
+                r={city.isCapital ? 4.2 : 2.8}
+                className={
+                  city.isCapital ? "map-city map-city-capital" : "map-city"
+                }
+                style={{
+                  fill:
+                    ownerId === gameState.playerCountryId ? "#f1d46b" : "#d8e4ff",
+                }}
+              />
+              {zoom >= 2.4 && (
+                <text
+                  textAnchor="middle"
+                  y={-8}
+                  className="map-city-label"
+                  style={{ fontSize: city.isCapital ? "10px" : "8px" }}
+                >
+                  {city.name}
+                </text>
+              )}
+            </g>
+          </Marker>
+        );
+      })}
+    </>
+  );
 }
 
 function shouldRenderCountryLabel(params: {
