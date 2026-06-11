@@ -5,14 +5,26 @@ Grand strategy browser game inspired by Pax Historia.
 ## Quick start
 
 ```bash
-chmod +x scripts/start-game.sh scripts/install-desktop-launcher.sh
-./scripts/install-desktop-launcher.sh   # creates desktop shortcut (Linux)
-./scripts/start-game.sh                 # or run directly
+npm install
+```
+
+After `npm install`, a desktop shortcut **ChronoStates AI — Играть** is created automatically (Linux).
+
+Double-click it to play. Or run:
+
+```bash
+npm start
 ```
 
 Open **http://localhost:5173** in your browser.
 
-Full guide (Russian): **[ИГРАТЬ.md](./ИГРАТЬ.md)** — LM Studio setup, troubleshooting, desktop launcher.
+Full guide (Russian): **[ИГРАТЬ.md](./ИГРАТЬ.md)** — LM Studio setup and troubleshooting.
+
+To recreate the desktop shortcut manually:
+
+```bash
+npm run setup-desktop
+```
 
 ## LM Studio (optional AI)
 

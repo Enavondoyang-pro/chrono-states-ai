@@ -3,27 +3,41 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
+
+if [ "${CI:-}" = "true" ] || [ "${CI:-}" = "1" ]; then
+  exit 0
+fi
+
+if [ ! -d "$PROJECT_DIR" ]; then
+  exit 0
+fi
+
 DESKTOP_DIR="${XDG_DESKTOP_DIR:-$HOME/Desktop}"
+
+if [ -z "${HOME:-}" ] || [ ! -d "$HOME" ]; then
+  exit 0
+fi
 
 mkdir -p "$DESKTOP_DIR"
 
-install_launcher() {
-  local template_name="$1"
-  local output_name="$2"
-  local template_path="$PROJECT_DIR/desktop/$template_name"
-  local launcher_path="$DESKTOP_DIR/$output_name"
+TEMPLATE_PATH="$PROJECT_DIR/desktop/ChronoStates-AI.desktop"
+LAUNCHER_PATH="$DESKTOP_DIR/ChronoStates-AI.desktop"
 
-  sed "s|__PROJECT_DIR__|$PROJECT_DIR|g" "$template_path" > "$launcher_path"
-  chmod +x "$launcher_path"
-  echo "  $launcher_path"
-}
+if [ ! -f "$TEMPLATE_PATH" ]; then
+  exit 0
+fi
 
-chmod +x "$PROJECT_DIR/scripts/start-game.sh"
+chmod +x "$PROJECT_DIR/scripts/start-game.sh" 2>/dev/null || true
 
-echo "Desktop labels created:"
-install_launcher "ChronoStates-AI.desktop" "ChronoStates-AI.desktop"
-install_launcher "ChronoStates-AI-Guide.desktop" "ChronoStates-AI-Guide.desktop"
-echo ""
-echo "On your desktop:"
-echo "  • ChronoStates AI — Играть"
-echo "  • ChronoStates — инструкция LM Studio"
+sed "s|__PROJECT_DIR__|$PROJECT_DIR|g" "$TEMPLATE_PATH" > "$LAUNCHER_PATH"
+chmod +x "$LAUNCHER_PATH" 2>/dev/null || true
+
+if command -v gio >/dev/null 2>&1; then
+  gio set "$LAUNCHER_PATH" metadata::trusted true 2>/dev/null || true
+fi
+
+if [ "${CHRONO_STATES_SETUP_VERBOSE:-}" = "1" ]; then
+  echo "Desktop shortcut: $LAUNCHER_PATH"
+fi
+
+exit 0
