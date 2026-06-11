@@ -17,6 +17,8 @@ export type CountryMapStyleParams = {
   isCoreCountry: boolean;
   isSelected: boolean;
   zoom: number;
+  isOccupied?: boolean;
+  occupyingCountryId?: CountryId | null;
 };
 
 export type CountryMapStyle = {
@@ -70,6 +72,11 @@ export function getMapLegendItems(mapModeId: MapModeId): MapLegendItem[] {
         description: "Открытый вооружённый конфликт.",
       },
       {
+        label: "Оккупация",
+        color: "#c45c5c",
+        description: "Территория под контролем другой державы.",
+      },
+      {
         label: "Core",
         color: "#557fb9",
         description: "Старые игровые державы с полной локальной логикой.",
@@ -121,6 +128,12 @@ export function getMapLegendItems(mapModeId: MapModeId): MapLegendItem[] {
 }
 
 function getCountryFill(params: CountryMapStyleParams): string {
+  if (params.isOccupied && params.occupyingCountryId) {
+    const occupierColor = coreCountryColors[params.occupyingCountryId];
+
+    return `${occupierColor}cc`;
+  }
+
   if (params.isPlayerCountry) {
     return "#f1d46b";
   }
@@ -169,6 +182,10 @@ function getCountryFill(params: CountryMapStyleParams): string {
 }
 
 function getCountryStroke(params: CountryMapStyleParams): string {
+  if (params.isOccupied) {
+    return "#ff6b6b";
+  }
+
   if (params.statusToPlayer === "war") {
     return "#ff4b4b";
   }
@@ -224,6 +241,10 @@ function getCountryClassName(params: CountryMapStyleParams): string {
 
   if (params.statusToPlayer === "war") {
     classNames.push("world-country-war");
+  }
+
+  if (params.isOccupied) {
+    classNames.push("world-country-occupied");
   }
 
   if (params.isSelected) {
