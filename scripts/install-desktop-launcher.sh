@@ -7,17 +7,23 @@ DESKTOP_DIR="${XDG_DESKTOP_DIR:-$HOME/Desktop}"
 
 mkdir -p "$DESKTOP_DIR"
 
-LAUNCHER_PATH="$DESKTOP_DIR/ChronoStates-AI.desktop"
-TEMPLATE_PATH="$PROJECT_DIR/desktop/ChronoStates-AI.desktop"
+install_launcher() {
+  local template_name="$1"
+  local output_name="$2"
+  local template_path="$PROJECT_DIR/desktop/$template_name"
+  local launcher_path="$DESKTOP_DIR/$output_name"
 
-sed "s|__PROJECT_DIR__|$PROJECT_DIR|g" "$TEMPLATE_PATH" > "$LAUNCHER_PATH"
+  sed "s|__PROJECT_DIR__|$PROJECT_DIR|g" "$template_path" > "$launcher_path"
+  chmod +x "$launcher_path"
+  echo "  $launcher_path"
+}
+
 chmod +x "$PROJECT_DIR/scripts/start-game.sh"
-chmod +x "$LAUNCHER_PATH"
 
-echo "Desktop launcher created:"
-echo "  $LAUNCHER_PATH"
+echo "Desktop labels created:"
+install_launcher "ChronoStates-AI.desktop" "ChronoStates-AI.desktop"
+install_launcher "ChronoStates-AI-Guide.desktop" "ChronoStates-AI-Guide.desktop"
 echo ""
-echo "Double-click 'ChronoStates AI' on your desktop to play."
-echo "If the icon does not start, run once:"
-echo "  chmod +x \"$LAUNCHER_PATH\""
-echo "  $PROJECT_DIR/scripts/start-game.sh"
+echo "On your desktop:"
+echo "  • ChronoStates AI — Играть"
+echo "  • ChronoStates — инструкция LM Studio"

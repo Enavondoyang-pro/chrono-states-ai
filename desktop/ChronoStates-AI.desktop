@@ -2,9 +2,15 @@
 Version=1.0
 Type=Application
 Name=ChronoStates AI
-Comment=Grand strategy browser game (Pax Historia style)
+Name[ru]=ChronoStates AI — Играть
+GenericName=Grand Strategy Game
+GenericName[ru]=Grand Strategy игра
+Comment=Launch ChronoStates AI in browser
+Comment[ru]=Запустить ChronoStates AI в браузере
 Exec=bash -lc "__PROJECT_DIR__/scripts/start-game.sh"
+Path=__PROJECT_DIR__
 Icon=applications-games
 Terminal=true
 Categories=Game;Strategy;
 StartupNotify=true
+Keywords=game;strategy;chrono;pax;

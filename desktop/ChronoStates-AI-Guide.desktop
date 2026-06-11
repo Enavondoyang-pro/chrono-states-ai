@@ -1,0 +1,13 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=ChronoStates — LM Studio guide
+Name[ru]=ChronoStates — инструкция LM Studio
+Comment=How to play and connect LM Studio
+Comment[ru]=Как играть и подключить LM Studio
+Exec=bash -lc "xdg-open '__PROJECT_DIR__/ИГРАТЬ.md' 2>/dev/null || sensible-browser '__PROJECT_DIR__/ИГРАТЬ.md' 2>/dev/null || cat '__PROJECT_DIR__/ИГРАТЬ.md'"
+Path=__PROJECT_DIR__
+Icon=help-browser
+Terminal=false
+Categories=Game;Documentation;
+StartupNotify=true
