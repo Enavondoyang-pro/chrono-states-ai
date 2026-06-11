@@ -10,11 +10,22 @@ import {
   type GameplayPanelId,
 } from "./components/GameplayDock";
 import { JumpForwardModal } from "./components/JumpForwardModal";
+import { JumpForwardResultsModal } from "./components/JumpForwardResultsModal";
 import { MapModeBar } from "./components/MapModeBar";
+import { RewindModal } from "./components/RewindModal";
+import { ScenarioSetupScreen } from "./components/ScenarioSetupScreen";
 import { SelectedCountryPanel } from "./components/SelectedCountryPanel";
 import { TurnHistoryPanel } from "./components/TurnHistoryPanel";
+import { WorldMap } from "./components/WorldMap";
 import { formatGameDate } from "./data/jumpForward";
 import { getActionLensPlaceholder } from "./data/mapModes";
+import {
+  getMapCountryByCoreCountryId,
+} from "./data/mapCountryRegistry";
+import {
+  brainstormActions,
+  enhanceActionText,
+} from "./engine/actionAssistant";
 import {
   queuePlayerAction,
   removeQueuedAction,
@@ -26,48 +37,72 @@ import {
   sendDiplomaticMessage,
   setActiveChatId,
 } from "./engine/diplomacyChat";
+import { createGameStateFromPreset } from "./engine/presetBootstrap";
 import {
   clearSavedGameState,
   loadGameState,
   saveGameState,
 } from "./engine/saveGame";
+import { createSnapshot, restoreSnapshot } from "./engine/snapshots";
+import { createWorldCountryProfile } from "./engine/worldProfile";
 import {
-  createInitialGameState,
   getDiplomaticStatusLabel,
   getPlayerCountry,
   getWorldDiplomacyState,
   jumpForward,
 } from "./engine/simulation";
-import { WorldMap } from "./components/WorldMap";
-import { getMapCountryByGeoId } from "./data/mapCountryRegistry";
-import { createWorldCountryProfile } from "./engine/worldProfile";
 import type {
   ActionLensId,
+  CountryId,
+  GameEvent,
+  GamePresetId,
+  GameState,
   JumpForwardDuration,
   MapCountrySelection,
   MapModeId,
 } from "./types/game";
 
+type ScreenMode = "setup" | "playing";
+
 function App() {
-  const [gameState, setGameState] = useState(() => {
-    return loadGameState() ?? createInitialGameState();
-  });
+  const savedGame = loadGameState();
+  const [screenMode, setScreenMode] = useState<ScreenMode>(
+    savedGame ? "playing" : "setup"
+  );
+  const [gameState, setGameState] = useState<GameState>(
+    savedGame ?? createGameStateFromPreset({
+      presetId: "modern-multipolar-2026",
+      playerCountryId: "russia",
+    })
+  );
   const [playerAction, setPlayerAction] = useState("");
+  const [brainstormIdeas, setBrainstormIdeas] = useState<string[]>([]);
   const [mapModeId, setMapModeId] = useState<MapModeId>("political");
   const [actionLensId, setActionLensId] = useState<ActionLensId>("general");
   const [isBusy, setIsBusy] = useState(false);
   const [activePanel, setActivePanel] = useState<GameplayPanelId>(null);
   const [isJumpForwardOpen, setIsJumpForwardOpen] = useState(false);
+  const [isRewindOpen, setIsRewindOpen] = useState(false);
+  const [jumpResults, setJumpResults] = useState<{
+    events: GameEvent[];
+    jumpTurn: number;
+  } | null>(null);
   const [selectedMapCountry, setSelectedMapCountry] =
     useState<MapCountrySelection | null>(null);
 
   useEffect(() => {
-    saveGameState(gameState);
-  }, [gameState]);
+    if (screenMode === "playing") {
+      saveGameState(gameState);
+    }
+  }, [gameState, screenMode]);
 
   const playerCountry = useMemo(() => {
     return getPlayerCountry(gameState);
   }, [gameState]);
+
+  const playerMapCountry = useMemo(() => {
+    return getMapCountryByCoreCountryId(playerCountry.id);
+  }, [playerCountry.id]);
 
   const selectedCountryForPanel = useMemo((): MapCountrySelection => {
     if (selectedMapCountry?.linkedCountryId) {
@@ -112,11 +147,11 @@ function App() {
       };
     }
 
-    const playerMapCountry = getMapCountryByGeoId("643");
+    const fallbackGeoId = playerMapCountry?.geoId ?? "643";
 
     return {
-      geoId: "643",
-      iso3: playerMapCountry?.iso3 ?? "RUS",
+      geoId: fallbackGeoId,
+      iso3: playerMapCountry?.iso3 ?? null,
       name: playerCountry.name,
       actionTargetName: playerCountry.name,
       linkedCountryId: playerCountry.id,
@@ -125,13 +160,13 @@ function App() {
       relationToPlayer: playerCountry.relationToPlayer,
       statusToPlayer: playerCountry.statusToPlayer,
       profile: createWorldCountryProfile({
-        geoId: "643",
+        geoId: fallbackGeoId,
         name: playerCountry.name,
-        coordinates: [43, 56],
+        coordinates: [20, 50],
         country: playerCountry,
       }),
     };
-  }, [gameState, playerCountry, selectedMapCountry]);
+  }, [gameState, playerCountry, playerMapCountry, selectedMapCountry]);
 
   const actionPlaceholder = useMemo(() => {
     return getActionLensPlaceholder(
@@ -139,6 +174,31 @@ function App() {
       selectedCountryForPanel.actionTargetName
     );
   }, [actionLensId, selectedCountryForPanel.actionTargetName]);
+
+  function startNewGame(presetId: GamePresetId, playerCountryId: CountryId) {
+    clearSavedGameState();
+    setGameState(
+      createGameStateFromPreset({
+        presetId,
+        playerCountryId,
+      })
+    );
+    setPlayerAction("");
+    setBrainstormIdeas([]);
+    setSelectedMapCountry(null);
+    setActivePanel(null);
+    setJumpResults(null);
+    setScreenMode("playing");
+  }
+
+  function continueSavedGame() {
+    const loaded = loadGameState();
+
+    if (loaded) {
+      setGameState(loaded);
+      setScreenMode("playing");
+    }
+  }
 
   function togglePanel(panel: Exclude<GameplayPanelId, null>) {
     setActivePanel((currentPanel) => (currentPanel === panel ? null : panel));
@@ -168,6 +228,46 @@ function App() {
     setActivePanel("actions");
   }
 
+  async function handleBrainstorm() {
+    if (isBusy) {
+      return;
+    }
+
+    setIsBusy(true);
+
+    try {
+      const ideas = await brainstormActions({
+        gameState,
+        playerCountry,
+        selectedCountry: selectedCountryForPanel,
+        actionLensId,
+      });
+      setBrainstormIdeas(ideas);
+    } finally {
+      setIsBusy(false);
+    }
+  }
+
+  async function handleEnhanceAction() {
+    if (isBusy || playerAction.trim().length < 3) {
+      return;
+    }
+
+    setIsBusy(true);
+
+    try {
+      const enhanced = await enhanceActionText({
+        gameState,
+        playerCountry,
+        selectedCountry: selectedCountryForPanel,
+        draftAction: playerAction,
+      });
+      setPlayerAction(enhanced);
+    } finally {
+      setIsBusy(false);
+    }
+  }
+
   async function handleJumpForward(duration: JumpForwardDuration) {
     if (isBusy) {
       return;
@@ -176,15 +276,19 @@ function App() {
     setIsBusy(true);
 
     try {
-      const nextGameState = await jumpForward({
+      const result = await jumpForward({
         currentState: gameState,
         duration,
         defaultTarget: selectedCountryForPanel,
       });
 
-      setGameState(nextGameState);
+      setGameState(result.nextState);
       setIsJumpForwardOpen(false);
       setActivePanel(null);
+      setJumpResults({
+        events: result.newEvents,
+        jumpTurn: result.jumpTurn,
+      });
     } catch (error) {
       console.error(error);
       alert(
@@ -195,6 +299,40 @@ function App() {
     } finally {
       setIsBusy(false);
     }
+  }
+
+  function handleRestoreSnapshot(snapshotId: string) {
+    const restored = restoreSnapshot(gameState, snapshotId);
+
+    if (!restored) {
+      alert("Не удалось восстановить снимок.");
+      return;
+    }
+
+    setGameState(restored);
+    setJumpResults(null);
+    setIsRewindOpen(false);
+    setActivePanel(null);
+  }
+
+  function handleInterveneFromResults() {
+    const latestSnapshot = gameState.snapshots[0];
+
+    if (!latestSnapshot) {
+      setIsRewindOpen(true);
+      return;
+    }
+
+    handleRestoreSnapshot(latestSnapshot.id);
+  }
+
+  function handleSaveCheckpointFromResults() {
+    setGameState((currentState) =>
+      createSnapshot({
+        gameState: currentState,
+        label: "Manual checkpoint",
+      })
+    );
   }
 
   async function handleSendDiplomaticMessage(chatId: string, message: string) {
@@ -271,17 +409,25 @@ function App() {
     setActivePanel("actions");
   }
 
-  function handleResetGame() {
+  function handleOpenSetup() {
     if (isBusy) {
       return;
     }
 
-    clearSavedGameState();
-    setGameState(createInitialGameState());
-    setPlayerAction("");
-    setSelectedMapCountry(null);
+    setScreenMode("setup");
     setActivePanel(null);
     setIsJumpForwardOpen(false);
+    setJumpResults(null);
+  }
+
+  if (screenMode === "setup") {
+    return (
+      <ScenarioSetupScreen
+        hasSavedGame={Boolean(loadGameState())}
+        onContinueSavedGame={continueSavedGame}
+        onStartGame={startNewGame}
+      />
+    );
   }
 
   return (
@@ -323,7 +469,15 @@ function App() {
           <button
             className="reset-game-button"
             type="button"
-            onClick={handleResetGame}
+            onClick={() => setIsRewindOpen(true)}
+            disabled={isBusy}
+          >
+            ↩ Rewind
+          </button>
+          <button
+            className="reset-game-button"
+            type="button"
+            onClick={handleOpenSetup}
             disabled={isBusy}
           >
             Новая партия
@@ -337,12 +491,14 @@ function App() {
             <div className="emblem">◆</div>
             <div>
               <h2>{playerCountry.name}</h2>
-              <p>Игровая страна</p>
+              <p>Preset · {gameState.presetId}</p>
             </div>
           </div>
 
           <div className="leader-card">
-            <div className="leader-portrait">RF</div>
+            <div className="leader-portrait">
+              {playerCountry.shortName.slice(0, 2).toUpperCase()}
+            </div>
             <div>
               <span>Руководство</span>
               <strong>{playerCountry.leader}</strong>
@@ -366,10 +522,10 @@ function App() {
 
           <div className="section-title">Pax-цикл</div>
           <ul className="goals">
-            <li>Actions — добавить приказы в очередь</li>
-            <li>Chats — вести дипломатию до прыжка</li>
-            <li>Advisor — получить стратегический совет</li>
-            <li>Jump Forward — перемотать время и симулировать мир</li>
+            <li>Actions — очередь приказов + Brainstorm/Enhance</li>
+            <li>Chats — дипломатия до Jump Forward</li>
+            <li>Advisor — стратегический совет</li>
+            <li>Jump Forward — симуляция и Rewind</li>
           </ul>
         </aside>
 
@@ -391,10 +547,14 @@ function App() {
               playerAction={playerAction}
               actionPlaceholder={actionPlaceholder}
               isBusy={isBusy}
+              brainstormIdeas={brainstormIdeas}
               onChangeAction={setPlayerAction}
               onSelectLens={setActionLensId}
               onInsertAction={insertActionExample}
               onQueueAction={handleQueueAction}
+              onBrainstorm={handleBrainstorm}
+              onEnhanceAction={handleEnhanceAction}
+              onClearBrainstorm={() => setBrainstormIdeas([])}
               onEditQueuedAction={(actionId, text) => {
                 setGameState((currentState) =>
                   updateQueuedAction(currentState, actionId, text)
@@ -489,6 +649,25 @@ function App() {
         isBusy={isBusy}
         onClose={() => setIsJumpForwardOpen(false)}
         onConfirm={handleJumpForward}
+      />
+
+      <JumpForwardResultsModal
+        key={jumpResults?.jumpTurn ?? "idle"}
+        isOpen={jumpResults !== null}
+        events={jumpResults?.events ?? []}
+        jumpTurn={jumpResults?.jumpTurn ?? gameState.turn}
+        isBusy={isBusy}
+        onClose={() => setJumpResults(null)}
+        onIntervene={handleInterveneFromResults}
+        onSaveCheckpoint={handleSaveCheckpointFromResults}
+      />
+
+      <RewindModal
+        isOpen={isRewindOpen}
+        snapshots={gameState.snapshots}
+        isBusy={isBusy}
+        onClose={() => setIsRewindOpen(false)}
+        onRestore={handleRestoreSnapshot}
       />
 
       {activePanel === "chat" && (

@@ -69,6 +69,31 @@
   box-shadow: 0 0 0 2px rgba(232, 199, 121, 0.08);
 }
 
+.actions-ai-tools {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.actions-ai-tools button {
+  padding: 7px 10px;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.actions-brainstorm-list {
+  display: grid;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.actions-brainstorm-list button {
+  padding: 8px 10px;
+  text-align: left;
+  font-size: 11px;
+  line-height: 1.35;
+}
+
 .actions-panel-toolbar {
   display: flex;
   justify-content: space-between;

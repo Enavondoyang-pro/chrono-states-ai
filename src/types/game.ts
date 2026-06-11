@@ -1,3 +1,7 @@
+import type { GamePresetId } from "../data/presets";
+
+export type { GamePresetId };
+
 export type CountryId =
   | "russia"
   | "germany"
@@ -230,12 +234,20 @@ export type AdvisorMessage = {
   createdAt: number;
 };
 
-export type AiChatSource = "lm-studio" | "local-rules";
+export type GameSnapshot = {
+  id: string;
+  label: string;
+  turn: number;
+  date: GameDate;
+  savedAt: number;
+  state: Omit<GameState, "snapshots">;
+};
 
 export type GameState = {
   turn: number;
   year: number;
   date: GameDate;
+  presetId: GamePresetId;
   playerCountryId: CountryId;
   countries: Country[];
   worldDiplomacy: Record<MapGeoId, WorldCountryDynamicState>;
@@ -246,6 +258,7 @@ export type GameState = {
   aiDiagnostics: AiDiagnostics;
   turnHistory: TurnHistoryEntry[];
   events: GameEvent[];
+  snapshots: GameSnapshot[];
 };
 
 export type MapCountrySelection = {

@@ -1,4 +1,5 @@
 import { createInitialGameDate } from "./gameDate";
+import type { GamePresetId } from "../types/game";
 import type {
   AdvisorMessage,
   AiDiagnostics,
@@ -13,6 +14,7 @@ import type {
   EventTone,
   GameDate,
   GameEvent,
+  GameSnapshot,
   GameState,
   PendingAction,
   TurnHistoryEntry,
@@ -20,7 +22,7 @@ import type {
   WorldCountryDynamicState,
 } from "../types/game";
 
-export const SAVE_VERSION = 2;
+export const SAVE_VERSION = 3;
 
 const SAVE_STORAGE_KEY = "chrono-states-ai:save-game";
 
@@ -135,7 +137,9 @@ function getLocalStorage(): Storage | null {
 function isSavedGameEnvelope(value: unknown): value is SavedGameEnvelope {
   return (
     isRecord(value) &&
-    (value.version === 1 || value.version === SAVE_VERSION) &&
+    (value.version === 1 ||
+      value.version === 2 ||
+      value.version === SAVE_VERSION) &&
     "gameState" in value
   );
 }
@@ -159,6 +163,7 @@ function normalizeGameState(value: unknown): GameState | null {
     turn: value.turn,
     year: value.year,
     date: getGameDate(value),
+    presetId: getPresetId(value),
     playerCountryId: value.playerCountryId,
     countries: value.countries,
     worldDiplomacy: value.worldDiplomacy,
@@ -169,7 +174,45 @@ function normalizeGameState(value: unknown): GameState | null {
     aiDiagnostics: value.aiDiagnostics,
     turnHistory,
     events: value.events,
+    snapshots: getSnapshots(value),
   };
+}
+
+function getPresetId(value: Record<string, unknown>): GamePresetId {
+  if (
+    value.presetId === "modern-multipolar-2026" ||
+    value.presetId === "europe-tension-2026"
+  ) {
+    return value.presetId;
+  }
+
+  return "modern-multipolar-2026";
+}
+
+function getSnapshots(value: Record<string, unknown>): GameSnapshot[] {
+  if (!Array.isArray(value.snapshots)) {
+    return [];
+  }
+
+  return value.snapshots.filter(isGameSnapshot);
+}
+
+function isGameSnapshot(value: unknown): value is GameSnapshot {
+  if (!isRecord(value)) {
+    return false;
+  }
+
+  if (!isRecord(value.state)) {
+    return false;
+  }
+
+  return (
+    isString(value.id) &&
+    isString(value.label) &&
+    isFiniteNumber(value.turn) &&
+    isGameDate(value.date) &&
+    isFiniteNumber(value.savedAt)
+  );
 }
 
 function isLegacyGameStateCore(

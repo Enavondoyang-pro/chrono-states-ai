@@ -14,10 +14,14 @@ type ActionsPanelProps = {
   playerAction: string;
   actionPlaceholder: string;
   isBusy: boolean;
+  brainstormIdeas: string[];
   onChangeAction: (value: string) => void;
   onSelectLens: (lensId: ActionLensId) => void;
   onInsertAction: (example: string) => void;
   onQueueAction: () => void;
+  onBrainstorm: () => Promise<void>;
+  onEnhanceAction: () => Promise<void>;
+  onClearBrainstorm: () => void;
   onEditQueuedAction: (actionId: string, text: string) => void;
   onRemoveQueuedAction: (actionId: string) => void;
 };
@@ -29,10 +33,14 @@ export function ActionsPanel({
   playerAction,
   actionPlaceholder,
   isBusy,
+  brainstormIdeas,
   onChangeAction,
   onSelectLens,
   onInsertAction,
   onQueueAction,
+  onBrainstorm,
+  onEnhanceAction,
+  onClearBrainstorm,
   onEditQueuedAction,
   onRemoveQueuedAction,
 }: ActionsPanelProps) {
@@ -73,6 +81,39 @@ export function ActionsPanel({
         placeholder={actionPlaceholder}
         disabled={isBusy}
       />
+
+      <div className="actions-ai-tools">
+        <button type="button" disabled={isBusy} onClick={onBrainstorm}>
+          Brainstorm
+        </button>
+        <button
+          type="button"
+          disabled={isBusy || playerAction.trim().length < 3}
+          onClick={onEnhanceAction}
+        >
+          ✦ Enhance
+        </button>
+        {brainstormIdeas.length > 0 && (
+          <button type="button" disabled={isBusy} onClick={onClearBrainstorm}>
+            ✕
+          </button>
+        )}
+      </div>
+
+      {brainstormIdeas.length > 0 && (
+        <div className="actions-brainstorm-list">
+          {brainstormIdeas.map((idea) => (
+            <button
+              key={idea}
+              type="button"
+              disabled={isBusy}
+              onClick={() => onInsertAction(idea)}
+            >
+              {idea}
+            </button>
+          ))}
+        </div>
+      )}
 
       <div className="actions-panel-toolbar">
         <div className="detected-category">

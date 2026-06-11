@@ -1,4 +1,3 @@
-import { initialCountries, initialEvents } from "../data/countries";
 import { getJumpForwardOption } from "../data/jumpForward";
 import {
   getCoreCountryIdByGeoId,
@@ -14,7 +13,6 @@ import { clearQueuedActions, queuePlayerAction } from "./actionQueue";
 import { getRecentDiplomaticSummary } from "./diplomacyChat";
 import {
   advanceGameDateByDuration,
-  createInitialGameDate,
   getYearFromGameDate,
 } from "./gameDate";
 import { interpretPlayerActionWithLmStudioFallback } from "./lmStudioClient";
@@ -43,27 +41,22 @@ import type {
 
 export { detectActionCategory, detectTargetCountryId };
 
+import { createGameStateFromPreset } from "./presetBootstrap";
+import { createSnapshot } from "./snapshots";
+
 const TURN_HISTORY_LIMIT = 50;
 
+export type JumpForwardResult = {
+  nextState: GameState;
+  newEvents: GameEvent[];
+  jumpTurn: number;
+};
+
 export function createInitialGameState(): GameState {
-  return {
-    turn: 1,
-    year: 2026,
-    date: createInitialGameDate(2026),
+  return createGameStateFromPreset({
+    presetId: "modern-multipolar-2026",
     playerCountryId: "russia",
-    countries: structuredClone(initialCountries),
-    worldDiplomacy: {},
-    pendingActions: [],
-    diplomaticChats: [],
-    activeChatId: null,
-    advisorMessages: [],
-    aiDiagnostics: {
-      lastCommand: null,
-      lastWorldDirector: null,
-    },
-    turnHistory: [],
-    events: structuredClone(initialEvents),
-  };
+  });
 }
 
 export function getPlayerCountry(gameState: GameState): Country {
@@ -134,7 +127,7 @@ export async function jumpForward(params: {
   currentState: GameState;
   duration: JumpForwardDuration;
   defaultTarget: MapCountrySelection | null;
-}): Promise<GameState> {
+}): Promise<JumpForwardResult> {
   const { currentState, duration, defaultTarget } = params;
 
   if (currentState.pendingActions.length === 0) {
@@ -143,9 +136,13 @@ export async function jumpForward(params: {
     );
   }
 
+  const stateWithSnapshot = createSnapshot({
+    gameState: currentState,
+    label: `Перед Jump Forward (${getJumpForwardOption(duration).shortLabel})`,
+  });
   const jumpOption = getJumpForwardOption(duration);
-  const nextTurn = currentState.turn + 1;
-  const nextDate = advanceGameDateByDuration(currentState.date, duration);
+  const nextTurn = stateWithSnapshot.turn + 1;
+  const nextDate = advanceGameDateByDuration(stateWithSnapshot.date, duration);
   const nextYear = getYearFromGameDate(nextDate);
 
   let countries = currentState.countries.map((country) => ({ ...country }));
@@ -161,12 +158,12 @@ export async function jumpForward(params: {
 
     const command = normalizeCommandTarget(
       await interpretPlayerActionWithLmStudioFallback({
-        turn: currentState.turn,
+        turn: stateWithSnapshot.turn,
         playerText: pendingAction.text,
         selectedTarget,
-        countries: currentState.countries,
+        countries: stateWithSnapshot.countries,
       }),
-      currentState,
+      stateWithSnapshot,
       selectedTarget
     );
 
@@ -272,7 +269,7 @@ export async function jumpForward(params: {
   });
 
   const nextState = clearQueuedActions({
-    ...currentState,
+    ...stateWithSnapshot,
     turn: nextTurn,
     year: nextYear,
     date: nextDate,
@@ -287,12 +284,16 @@ export async function jumpForward(params: {
     },
     turnHistory: [
       turnHistoryEntry,
-      ...currentState.turnHistory,
+      ...stateWithSnapshot.turnHistory,
     ].slice(0, TURN_HISTORY_LIMIT),
-    events: [...allEvents, ...currentState.events],
+    events: [...allEvents, ...stateWithSnapshot.events],
   });
 
-  return nextState;
+  return {
+    nextState,
+    newEvents: allEvents,
+    jumpTurn: nextTurn,
+  };
 }
 
 /** @deprecated Используйте queuePlayerAction + jumpForward */
@@ -314,7 +315,7 @@ export async function processTurn(
     currentState: queuedState,
     duration: "1month",
     defaultTarget: selectedTarget,
-  });
+  }).then((result) => result.nextState);
 }
 
 function buildTargetFromPendingAction(
