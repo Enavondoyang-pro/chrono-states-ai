@@ -1,5 +1,14 @@
 import { useMemo, useState } from "react";
-import type { Country, DiplomaticChatThread, GameState, MapCountrySelection } from "../types/game";
+import { getMapCountryByCoreCountryId } from "../data/mapCountryRegistry";
+import { createWorldCountryProfile } from "../engine/worldProfile";
+import { getWorldDiplomacyState } from "../engine/simulation";
+import type {
+  Country,
+  CountryId,
+  DiplomaticChatThread,
+  GameState,
+  MapCountrySelection,
+} from "../types/game";
 import "./DiplomaticChatPanel.css";
 
 type DiplomaticChatPanelProps = {
@@ -10,6 +19,7 @@ type DiplomaticChatPanelProps = {
   isBusy: boolean;
   onClose: () => void;
   onStartChat: (target: MapCountrySelection) => void;
+  onStartGroupChat: (targets: MapCountrySelection[]) => void;
   onSelectChat: (chatId: string) => void;
   onSendMessage: (chatId: string, message: string) => Promise<void>;
 };
@@ -22,10 +32,12 @@ export function DiplomaticChatPanel({
   isBusy,
   onClose,
   onStartChat,
+  onStartGroupChat,
   onSelectChat,
   onSendMessage,
 }: DiplomaticChatPanelProps) {
   const [draftMessage, setDraftMessage] = useState("");
+  const [groupSelection, setGroupSelection] = useState<CountryId[]>([]);
 
   const activeChat = useMemo(() => {
     if (!gameState.activeChatId) {
@@ -39,6 +51,14 @@ export function DiplomaticChatPanel({
     );
   }, [gameState.activeChatId, gameState.diplomaticChats]);
 
+  const groupCandidates = useMemo(() => {
+    return gameState.countries.filter(
+      (country) =>
+        country.id !== gameState.playerCountryId &&
+        country.statusToPlayer !== "war"
+    );
+  }, [gameState.countries, gameState.playerCountryId]);
+
   if (!isOpen) {
     return null;
   }
@@ -51,6 +71,38 @@ export function DiplomaticChatPanel({
     const message = draftMessage.trim();
     setDraftMessage("");
     await onSendMessage(activeChat.id, message);
+  }
+
+  function toggleGroupCountry(countryId: CountryId) {
+    setGroupSelection((currentSelection) => {
+      if (currentSelection.includes(countryId)) {
+        return currentSelection.filter((id) => id !== countryId);
+      }
+
+      return [...currentSelection, countryId];
+    });
+  }
+
+  function handleCreateGroupChat() {
+    if (groupSelection.length < 2) {
+      alert("Выберите минимум две страны для группового чата.");
+      return;
+    }
+
+    const targets = groupSelection
+      .map((countryId) => {
+        const country = gameState.countries.find((item) => item.id === countryId);
+
+        if (!country) {
+          return null;
+        }
+
+        return createSelectionFromCountry(gameState, country);
+      })
+      .filter((target): target is MapCountrySelection => target !== null);
+
+    onStartGroupChat(targets);
+    setGroupSelection([]);
   }
 
   return (
@@ -77,6 +129,30 @@ export function DiplomaticChatPanel({
             Чат с {selectedCountry.actionTargetName}
           </button>
 
+          <div className="diplomatic-group-panel">
+            <strong>Групповой чат</strong>
+            <div className="diplomatic-group-options">
+              {groupCandidates.map((country) => (
+                <label key={country.id} className="diplomatic-group-option">
+                  <input
+                    type="checkbox"
+                    checked={groupSelection.includes(country.id)}
+                    onChange={() => toggleGroupCountry(country.id)}
+                    disabled={isBusy}
+                  />
+                  {country.shortName}
+                </label>
+              ))}
+            </div>
+            <button
+              type="button"
+              disabled={isBusy || groupSelection.length < 2}
+              onClick={handleCreateGroupChat}
+            >
+              Создать групповой чат
+            </button>
+          </div>
+
           {gameState.diplomaticChats.map((chat) => (
             <ChatListItem
               key={chat.id}
@@ -90,14 +166,25 @@ export function DiplomaticChatPanel({
         <section className="diplomatic-chat-thread">
           {!activeChat ? (
             <p className="diplomatic-chat-empty">
-              Выберите чат или начните переговоры с выбранной страной.
+              Выберите чат, начните переговоры с выбранной страной или создайте
+              групповой диалог.
             </p>
           ) : (
             <>
               <div className="diplomatic-chat-thread-head">
                 <strong>{activeChat.targetName}</strong>
-                <span>{playerCountry.shortName}</span>
+                <span>
+                  {activeChat.isGroup
+                    ? `Группа · ${playerCountry.shortName}`
+                    : playerCountry.shortName}
+                </span>
               </div>
+
+              {activeChat.isGroup && (
+                <p className="diplomatic-chat-participants">
+                  Участники: {activeChat.participantNames.join(", ")}
+                </p>
+              )}
 
               <div className="diplomatic-chat-messages">
                 {activeChat.messages.length === 0 ? (
@@ -167,8 +254,39 @@ function ChatListItem({
       }
       onClick={onSelect}
     >
-      <strong>{chat.targetName}</strong>
+      <strong>
+        {chat.isGroup ? "👥 " : ""}
+        {chat.targetName}
+      </strong>
       <span>{lastMessage?.content ?? "Новый чат"}</span>
     </button>
   );
+}
+
+function createSelectionFromCountry(
+  gameState: GameState,
+  country: Country
+): MapCountrySelection {
+  const mapCountry = getMapCountryByCoreCountryId(country.id);
+  const geoId = mapCountry?.geoId ?? country.id;
+  const diplomacyState = getWorldDiplomacyState(gameState, geoId, country.id);
+  const profile = createWorldCountryProfile({
+    geoId,
+    name: country.name,
+    coordinates: [0, 0],
+    country,
+  });
+
+  return {
+    geoId,
+    iso3: mapCountry?.iso3 ?? null,
+    name: country.name,
+    actionTargetName: country.name,
+    linkedCountryId: country.id,
+    isCoreCountry: true,
+    isPlayable: true,
+    relationToPlayer: diplomacyState.relationToPlayer,
+    statusToPlayer: diplomacyState.statusToPlayer,
+    profile,
+  };
 }

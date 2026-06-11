@@ -1,5 +1,6 @@
 import type { GameCommand } from "./commands";
 import { normalizeMapGeoId } from "../data/mapCountryRegistry";
+import type { MapTerritoryChange } from "./mapTerritory";
 import type {
   AiWorldDirectorSource,
   CountryId,
@@ -28,6 +29,7 @@ export type WorldDirectorResult = {
   summary: string;
   events: GameEvent[];
   relationChanges: WorldDirectorRelationChange[];
+  territoryChanges: MapTerritoryChange[];
 };
 
 type RunWorldDirectorParams = {
@@ -70,6 +72,12 @@ type LmWorldDirectorResponse = {
     targetCountryId?: string | null;
     targetName?: string;
     delta?: number;
+    reason?: string;
+  }>;
+  territoryChanges?: Array<{
+    targetGeoId?: string;
+    newOwnerCountryId?: string | null;
+    targetName?: string;
     reason?: string;
   }>;
 };
@@ -337,6 +345,9 @@ function buildWorldDirectorUserPrompt(params: RunWorldDirectorParams): string {
         "Relation changes are recommendations only.",
         "For non-core countries use targetCountryId null and targetGeoId if known.",
         "Core country ids allowed: russia, germany, france, britain, austria, ottoman.",
+        "Core geo ids: russia=643, germany=276, france=250, britain=826, austria=040, ottoman=792.",
+        "Use territoryChanges sparingly for major war outcomes or annexations.",
+        "newOwnerCountryId null restores default map ownership for that geoId.",
       ],
     },
     null,
@@ -408,8 +419,37 @@ function buildWorldDirectorJsonSchema() {
           ],
         },
       },
+      territoryChanges: {
+        type: "array",
+        maxItems: 4,
+        items: {
+          type: "object",
+          additionalProperties: false,
+          properties: {
+            targetGeoId: {
+              type: "string",
+            },
+            newOwnerCountryId: {
+              type: ["string", "null"],
+              enum: [...validCountryIds, null],
+            },
+            targetName: {
+              type: "string",
+            },
+            reason: {
+              type: "string",
+            },
+          },
+          required: [
+            "targetGeoId",
+            "newOwnerCountryId",
+            "targetName",
+            "reason",
+          ],
+        },
+      },
     },
-    required: ["summary", "events", "relationChanges"],
+    required: ["summary", "events", "relationChanges", "territoryChanges"],
   };
 }
 
@@ -437,12 +477,17 @@ function normalizeWorldDirectorResult(
     rawResult.relationChanges,
     params
   );
+  const territoryChanges = normalizeTerritoryChanges(
+    rawResult.territoryChanges,
+    params
+  );
 
   return {
     source: "lm-studio",
     summary,
     events,
     relationChanges,
+    territoryChanges,
   };
 }
 
@@ -531,6 +576,51 @@ function normalizeRelationChanges(
     .filter((change): change is WorldDirectorRelationChange => change !== null);
 }
 
+function normalizeTerritoryChanges(
+  rawChanges: LmWorldDirectorResponse["territoryChanges"],
+  params: RunWorldDirectorParams
+): MapTerritoryChange[] {
+  if (!Array.isArray(rawChanges)) {
+    return [];
+  }
+
+  return rawChanges
+    .map((change) => {
+      if (!change || typeof change !== "object") {
+        return null;
+      }
+
+      const targetGeoId = normalizeMapGeoId(change.targetGeoId);
+
+      if (!targetGeoId) {
+        return null;
+      }
+
+      const newOwnerCountryId =
+        change.newOwnerCountryId === null
+          ? null
+          : normalizeCountryId(change.newOwnerCountryId);
+
+      const targetName =
+        typeof change.targetName === "string" && change.targetName.trim()
+          ? change.targetName.trim()
+          : params.selectedTarget?.actionTargetName ?? targetGeoId;
+
+      const reason =
+        typeof change.reason === "string" && change.reason.trim()
+          ? change.reason.trim().slice(0, 180)
+          : "AI World Director изменил контроль над территорией.";
+
+      return {
+        targetGeoId,
+        newOwnerCountryId,
+        targetName,
+        reason,
+      };
+    })
+    .filter((change): change is MapTerritoryChange => change !== null);
+}
+
 function createFallbackWorldDirectorResult(
   params: RunWorldDirectorParams & { fallbackReason: string }
 ): WorldDirectorResult {
@@ -539,6 +629,7 @@ function createFallbackWorldDirectorResult(
     command.targetName ?? selectedTarget?.actionTargetName ?? "выбранная страна";
 
   const relationChanges: WorldDirectorRelationChange[] = [];
+  const territoryChanges: MapTerritoryChange[] = [];
 
   if (command.type === "economic_pressure" && commandHasTarget(command)) {
     relationChanges.push({
@@ -568,6 +659,19 @@ function createFallbackWorldDirectorResult(
       delta: -5,
       reason: "Объявление войны усиливает долгосрочную враждебность.",
     });
+
+    const targetGeoId = normalizeMapGeoId(
+      command.targetGeoId ?? selectedTarget?.geoId
+    );
+
+    if (targetGeoId && command.targetCountryId) {
+      territoryChanges.push({
+        targetGeoId,
+        newOwnerCountryId: params.gameState.playerCountryId,
+        targetName,
+        reason: "Военная кампания даёт игроку контроль над ключевой территорией цели.",
+      });
+    }
   }
 
   const tone: EventTone =
@@ -593,6 +697,7 @@ function createFallbackWorldDirectorResult(
       },
     ],
     relationChanges,
+    territoryChanges,
   };
 }
 
@@ -650,7 +755,9 @@ function tryParseDirectorObject(value: string): LmWorldDirectorResponse | null {
       typeof parsed === "object" &&
       typeof parsed.summary === "string" &&
       Array.isArray(parsed.events) &&
-      Array.isArray(parsed.relationChanges)
+      Array.isArray(parsed.relationChanges) &&
+      (parsed.territoryChanges === undefined ||
+        Array.isArray(parsed.territoryChanges))
     ) {
       return parsed;
     }

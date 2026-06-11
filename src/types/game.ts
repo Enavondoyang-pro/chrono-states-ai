@@ -2,6 +2,10 @@ import type { GamePresetId } from "../data/presets";
 
 export type { GamePresetId };
 
+export type CustomPresetId = `custom-${string}`;
+
+export type PresetRef = GamePresetId | CustomPresetId;
+
 export type CountryId =
   | "russia"
   | "germany"
@@ -247,10 +251,11 @@ export type GameState = {
   turn: number;
   year: number;
   date: GameDate;
-  presetId: GamePresetId;
+  presetId: PresetRef;
   playerCountryId: CountryId;
   countries: Country[];
   worldDiplomacy: Record<MapGeoId, WorldCountryDynamicState>;
+  mapOwnership: Partial<Record<MapGeoId, CountryId>>;
   pendingActions: PendingAction[];
   diplomaticChats: DiplomaticChatThread[];
   activeChatId: string | null;

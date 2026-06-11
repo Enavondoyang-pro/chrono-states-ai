@@ -170,3 +170,38 @@
     max-height: 140px;
   }
 }
+
+.diplomatic-group-panel {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 10px;
+  padding: 10px;
+  border: 1px solid rgba(218, 178, 96, 0.16);
+  border-radius: 12px;
+  background: rgba(5, 10, 16, 0.72);
+}
+
+.diplomatic-group-panel strong {
+  color: #edf3ff;
+  font-size: 12px;
+}
+
+.diplomatic-group-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.diplomatic-group-option {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #c9d1df;
+  font-size: 12px;
+}
+
+.diplomatic-chat-participants {
+  margin: 0 0 8px;
+  color: #9da8ba;
+  font-size: 11px;
+}

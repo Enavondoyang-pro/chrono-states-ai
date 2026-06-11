@@ -1,15 +1,22 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { formatGameDate } from "../data/jumpForward";
+import {
+  getAllPlayablePresets,
+  isCustomPresetId,
+  loadCustomPresets,
+  type CustomGamePreset,
+  type PlayablePreset,
+} from "../data/customPresets";
 import {
   gamePresets,
   getPlayableCountryLabel,
-  type GamePresetId,
 } from "../data/presets";
-import type { CountryId } from "../types/game";
+import { PresetEditorModal } from "./PresetEditorModal";
+import type { CountryId, PresetRef } from "../types/game";
 import "./ScenarioSetupScreen.css";
 
 type ScenarioSetupScreenProps = {
-  onStartGame: (presetId: GamePresetId, playerCountryId: CountryId) => void;
+  onStartGame: (presetId: PresetRef, playerCountryId: CountryId) => void;
   onContinueSavedGame?: () => void;
   hasSavedGame: boolean;
 };
@@ -19,19 +26,55 @@ export function ScenarioSetupScreen({
   onContinueSavedGame,
   hasSavedGame,
 }: ScenarioSetupScreenProps) {
-  const [selectedPresetId, setSelectedPresetId] =
-    useState<GamePresetId>("modern-multipolar-2026");
+  const [presetRefreshKey, setPresetRefreshKey] = useState(0);
+  const [selectedPresetId, setSelectedPresetId] = useState<PresetRef>(
+    "modern-multipolar-2026"
+  );
   const [selectedCountryId, setSelectedCountryId] = useState<CountryId>("russia");
+  const [isEditorOpen, setIsEditorOpen] = useState(false);
+  const [editingPreset, setEditingPreset] = useState<CustomGamePreset | null>(
+    null
+  );
+
+  const allPresets = useMemo(
+    () => getAllPlayablePresets(gamePresets),
+    [presetRefreshKey]
+  );
 
   const selectedPreset =
-    gamePresets.find((preset) => preset.id === selectedPresetId) ??
-    gamePresets[0];
+    allPresets.find((preset) => preset.id === selectedPresetId) ?? allPresets[0]!;
 
-  function handlePresetChange(presetId: GamePresetId) {
+  function handlePresetChange(presetId: PresetRef) {
     setSelectedPresetId(presetId);
-    const preset =
-      gamePresets.find((item) => item.id === presetId) ?? gamePresets[0];
-    setSelectedCountryId(preset.defaultPlayerCountryId);
+    const preset = allPresets.find((item) => item.id === presetId) ?? allPresets[0]!;
+
+    if (!preset.playableCountries.includes(selectedCountryId)) {
+      setSelectedCountryId(preset.defaultPlayerCountryId);
+    }
+  }
+
+  function openCreatePresetEditor() {
+    setEditingPreset(null);
+    setIsEditorOpen(true);
+  }
+
+  function openEditPresetEditor(preset: PlayablePreset) {
+    if (!isCustomPresetId(preset.id)) {
+      return;
+    }
+
+    const customPreset = loadCustomPresets().find((item) => item.id === preset.id);
+
+    if (!customPreset) {
+      return;
+    }
+
+    setEditingPreset(customPreset);
+    setIsEditorOpen(true);
+  }
+
+  function handlePresetSaved() {
+    setPresetRefreshKey((currentKey) => currentKey + 1);
   }
 
   return (
@@ -41,17 +84,22 @@ export function ScenarioSetupScreen({
           <span>ChronoStates AI</span>
           <h1>Выбор сценария</h1>
           <p>
-            Выберите preset и страну, как в Pax Historia. Затем планируйте ход
-            через Actions, Chats и Jump Forward.
+            Выберите preset и страну, как в Pax Historia. Можно создать свой
+            сценарий и играть за любую из шести core-держав.
           </p>
         </header>
 
         <div className="scenario-setup-grid">
           <section className="scenario-setup-section">
-            <h2>Preset</h2>
+            <div className="scenario-section-head">
+              <h2>Preset</h2>
+              <button type="button" onClick={openCreatePresetEditor}>
+                + Создать
+              </button>
+            </div>
 
             <div className="scenario-preset-list">
-              {gamePresets.map((preset) => (
+              {allPresets.map((preset) => (
                 <button
                   key={preset.id}
                   type="button"
@@ -61,10 +109,14 @@ export function ScenarioSetupScreen({
                       : "scenario-preset-card"
                   }
                   onClick={() => handlePresetChange(preset.id)}
+                  onDoubleClick={() => openEditPresetEditor(preset)}
                 >
                   <strong>{preset.title}</strong>
                   <span>{preset.description}</span>
                   <em>{formatGameDate(preset.startingDate)}</em>
+                  {isCustomPresetId(preset.id) && (
+                    <b className="scenario-preset-badge">Custom</b>
+                  )}
                 </button>
               ))}
             </div>
@@ -94,6 +146,16 @@ export function ScenarioSetupScreen({
               <strong>Контекст мира</strong>
               <p>{selectedPreset.worldContext}</p>
             </div>
+
+            {isCustomPresetId(selectedPreset.id) && (
+              <button
+                type="button"
+                className="scenario-edit-preset"
+                onClick={() => openEditPresetEditor(selectedPreset)}
+              >
+                Редактировать preset
+              </button>
+            )}
           </section>
         </div>
 
@@ -113,6 +175,14 @@ export function ScenarioSetupScreen({
           </button>
         </footer>
       </section>
+
+      <PresetEditorModal
+        key={editingPreset?.id ?? "new-preset"}
+        isOpen={isEditorOpen}
+        editingPreset={editingPreset}
+        onClose={() => setIsEditorOpen(false)}
+        onSaved={handlePresetSaved}
+      />
     </main>
   );
 }

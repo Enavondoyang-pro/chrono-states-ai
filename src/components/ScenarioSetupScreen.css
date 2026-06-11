@@ -48,6 +48,33 @@
   font-size: 16px;
 }
 
+.scenario-section-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.scenario-section-head h2 {
+  margin: 0;
+}
+
+.scenario-preset-badge {
+  justify-self: start;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(241, 212, 107, 0.16);
+  color: #f1d46b;
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.scenario-edit-preset {
+  margin-top: 10px;
+}
+
 .scenario-preset-list,
 .scenario-country-list {
   display: grid;

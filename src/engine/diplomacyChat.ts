@@ -7,6 +7,62 @@ import type {
   MapCountrySelection,
 } from "../types/game";
 
+export function createGroupDiplomaticChatThread(params: {
+  gameState: GameState;
+  targets: MapCountrySelection[];
+  title?: string;
+}): GameState {
+  const { gameState, targets, title } = params;
+
+  if (targets.length < 2) {
+    return createDiplomaticChatThread({
+      gameState,
+      target: targets[0]!,
+    });
+  }
+
+  const participantNames = targets.map((target) => target.actionTargetName);
+  const participantKey = targets
+    .map((target) => `${target.geoId}:${target.linkedCountryId ?? "none"}`)
+    .sort()
+    .join("|");
+
+  const existingThread = gameState.diplomaticChats.find((thread) => {
+    if (!thread.isGroup) {
+      return false;
+    }
+
+    const threadKey = thread.participantNames.slice().sort().join("|");
+    const nextKey = participantNames.slice().sort().join("|");
+
+    return threadKey === nextKey;
+  });
+
+  if (existingThread) {
+    return {
+      ...gameState,
+      activeChatId: existingThread.id,
+    };
+  }
+
+  const thread: DiplomaticChatThread = {
+    id: `group-chat-${participantKey}-${Date.now()}`,
+    targetGeoId: null,
+    targetCountryId: null,
+    targetName: title ?? participantNames.join(" · "),
+    participantNames,
+    isGroup: true,
+    messages: [],
+    lastActivityTurn: gameState.turn,
+  };
+
+  return {
+    ...gameState,
+    diplomaticChats: [thread, ...gameState.diplomaticChats],
+    activeChatId: thread.id,
+  };
+}
+
 export function createDiplomaticChatThread(params: {
   gameState: GameState;
   target: MapCountrySelection;
@@ -144,15 +200,20 @@ async function generateDiplomaticReply(params: {
 }): Promise<ChatMessage> {
   const { gameState, thread, playerCountry, playerMessage } = params;
 
-  const targetCountry = thread.targetCountryId
-    ? gameState.countries.find((country) => country.id === thread.targetCountryId) ??
-      null
-    : null;
+  const targetCountry = thread.isGroup
+    ? resolveGroupRepresentativeCountry(gameState, thread)
+    : thread.targetCountryId
+      ? gameState.countries.find(
+          (country) => country.id === thread.targetCountryId
+        ) ?? null
+      : null;
 
   const lmStudioResult = await requestLmStudioText({
     systemPrompt: [
       "Ты дипломатический AI для grand strategy игры.",
-      "Отвечай от имени иностранного государства.",
+      thread.isGroup
+        ? "Отвечай от имени коалиции/группы государств."
+        : "Отвечай от имени иностранного государства.",
       "Пиши коротко, по делу, 2-4 предложения.",
       "Учитывай тон сообщения игрока.",
       "Не используй markdown.",
@@ -160,12 +221,16 @@ async function generateDiplomaticReply(params: {
     ].join("\n"),
     userPrompt: [
       `Player country: ${playerCountry.name}`,
-      `Target country: ${thread.targetName}`,
+      thread.isGroup
+        ? `Group participants: ${thread.participantNames.join(", ")}`
+        : `Target country: ${thread.targetName}`,
       `Relation: ${targetCountry?.relationToPlayer ?? 0}`,
       `Status: ${targetCountry?.statusToPlayer ?? "neutral"}`,
       `Turn: ${gameState.turn}`,
       `Player message: ${playerMessage.content}`,
-      "Reply as the foreign nation.",
+      thread.isGroup
+        ? "Reply as the diplomatic group, balancing all participants."
+        : "Reply as the foreign nation.",
     ].join("\n"),
     maxTokens: 220,
   });
@@ -174,7 +239,9 @@ async function generateDiplomaticReply(params: {
     ? lmStudioResult.text
     : createFallbackDiplomaticReply({
         playerMessage: playerMessage.content,
-        targetName: thread.targetName,
+        targetName: thread.isGroup
+          ? thread.participantNames.join(", ")
+          : thread.targetName,
         relation: targetCountry?.relationToPlayer ?? 0,
         fallbackReason: lmStudioResult.reason,
       });
@@ -182,11 +249,34 @@ async function generateDiplomaticReply(params: {
   return {
     id: `chat-msg-${Date.now()}-nation`,
     role: "nation",
-    authorName: thread.targetName,
+    authorName: thread.isGroup
+      ? thread.participantNames.join(", ")
+      : thread.targetName,
     content,
     turn: gameState.turn,
     createdAt: Date.now(),
   };
+}
+
+function resolveGroupRepresentativeCountry(
+  gameState: GameState,
+  thread: DiplomaticChatThread
+): Country | null {
+  const candidates = gameState.countries.filter(
+    (country) =>
+      country.id !== gameState.playerCountryId &&
+      thread.participantNames.some((name) =>
+        name.toLowerCase().includes(country.shortName.toLowerCase())
+      )
+  );
+
+  if (candidates.length === 0) {
+    return null;
+  }
+
+  return candidates.sort(
+    (left, right) => left.relationToPlayer - right.relationToPlayer
+  )[0]!;
 }
 
 function createFallbackDiplomaticReply(params: {

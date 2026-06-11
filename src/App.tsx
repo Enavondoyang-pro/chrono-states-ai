@@ -33,6 +33,7 @@ import {
 } from "./engine/actionQueue";
 import {
   createDiplomaticChatThread,
+  createGroupDiplomaticChatThread,
   sendAdvisorMessage,
   sendDiplomaticMessage,
   setActiveChatId,
@@ -55,11 +56,11 @@ import type {
   ActionLensId,
   CountryId,
   GameEvent,
-  GamePresetId,
   GameState,
   JumpForwardDuration,
   MapCountrySelection,
   MapModeId,
+  PresetRef,
 } from "./types/game";
 
 type ScreenMode = "setup" | "playing";
@@ -175,7 +176,7 @@ function App() {
     );
   }, [actionLensId, selectedCountryForPanel.actionTargetName]);
 
-  function startNewGame(presetId: GamePresetId, playerCountryId: CountryId) {
+  function startNewGame(presetId: PresetRef, playerCountryId: CountryId) {
     clearSavedGameState();
     setGameState(
       createGameStateFromPreset({
@@ -380,6 +381,16 @@ function App() {
     } finally {
       setIsBusy(false);
     }
+  }
+
+  function handleStartGroupChat(targets: MapCountrySelection[]) {
+    setGameState((currentState) =>
+      createGroupDiplomaticChatThread({
+        gameState: currentState,
+        targets,
+      })
+    );
+    setActivePanel("chat");
   }
 
   function handleStartChat(target: MapCountrySelection) {
@@ -679,6 +690,7 @@ function App() {
           isBusy={isBusy}
           onClose={() => setActivePanel(null)}
           onStartChat={handleStartChat}
+          onStartGroupChat={handleStartGroupChat}
           onSelectChat={handleSelectChat}
           onSendMessage={handleSendDiplomaticMessage}
         />

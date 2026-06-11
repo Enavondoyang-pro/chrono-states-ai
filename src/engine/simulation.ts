@@ -42,6 +42,10 @@ import type {
 export { detectActionCategory, detectTargetCountryId };
 
 import { createGameStateFromPreset } from "./presetBootstrap";
+import {
+  applyTerritoryChanges,
+  createTerritoryChangeEvents,
+} from "./mapTerritory";
 import { createSnapshot } from "./snapshots";
 
 const TURN_HISTORY_LIMIT = 50;
@@ -232,6 +236,21 @@ export async function jumpForward(params: {
     nextTurn,
   });
 
+  const territoryEvents = createTerritoryChangeEvents({
+    turn: nextTurn,
+    changes: worldDirectorResult.territoryChanges,
+  });
+
+  let mapOwnership = currentState.mapOwnership;
+
+  if (worldDirectorResult.territoryChanges.length > 0) {
+    const stateWithTerritory = applyTerritoryChanges(
+      { ...currentState, mapOwnership },
+      worldDirectorResult.territoryChanges
+    );
+    mapOwnership = stateWithTerritory.mapOwnership;
+  }
+
   for (const command of processedCommands) {
     allEvents.push(
       ...createTurnEvents({
@@ -250,7 +269,8 @@ export async function jumpForward(params: {
       text: `Время перемотано на ${jumpOption.label}. Обработано приказов: ${currentState.pendingActions.length}.`,
       tone: "neutral",
     },
-    ...worldDirectorResult.events
+    ...worldDirectorResult.events,
+    ...territoryEvents
   );
 
   const combinedActionText = currentState.pendingActions
@@ -275,6 +295,7 @@ export async function jumpForward(params: {
     date: nextDate,
     countries,
     worldDiplomacy,
+    mapOwnership,
     aiDiagnostics: {
       lastCommand: createCommandDiagnostics(primaryCommand, nextTurn),
       lastWorldDirector: createWorldDirectorDiagnostics(

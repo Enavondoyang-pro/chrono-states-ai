@@ -1,5 +1,5 @@
 import { createInitialGameDate } from "./gameDate";
-import type { GamePresetId } from "../types/game";
+import type { PresetRef } from "../types/game";
 import type {
   AdvisorMessage,
   AiDiagnostics,
@@ -22,7 +22,7 @@ import type {
   WorldCountryDynamicState,
 } from "../types/game";
 
-export const SAVE_VERSION = 3;
+export const SAVE_VERSION = 4;
 
 const SAVE_STORAGE_KEY = "chrono-states-ai:save-game";
 
@@ -167,6 +167,7 @@ function normalizeGameState(value: unknown): GameState | null {
     playerCountryId: value.playerCountryId,
     countries: value.countries,
     worldDiplomacy: value.worldDiplomacy,
+    mapOwnership: getMapOwnership(value),
     pendingActions: getPendingActions(value),
     diplomaticChats: getDiplomaticChats(value),
     activeChatId: getActiveChatId(value),
@@ -178,7 +179,7 @@ function normalizeGameState(value: unknown): GameState | null {
   };
 }
 
-function getPresetId(value: Record<string, unknown>): GamePresetId {
+function getPresetId(value: Record<string, unknown>): PresetRef {
   if (
     value.presetId === "modern-multipolar-2026" ||
     value.presetId === "europe-tension-2026"
@@ -186,7 +187,29 @@ function getPresetId(value: Record<string, unknown>): GamePresetId {
     return value.presetId;
   }
 
+  if (typeof value.presetId === "string" && value.presetId.startsWith("custom-")) {
+    return value.presetId as PresetRef;
+  }
+
   return "modern-multipolar-2026";
+}
+
+function getMapOwnership(
+  value: Record<string, unknown>
+): Partial<Record<string, CountryId>> {
+  if (!isRecord(value.mapOwnership)) {
+    return {};
+  }
+
+  const ownership: Partial<Record<string, CountryId>> = {};
+
+  for (const [geoId, ownerId] of Object.entries(value.mapOwnership)) {
+    if (isCountryId(ownerId)) {
+      ownership[geoId] = ownerId;
+    }
+  }
+
+  return ownership;
 }
 
 function getSnapshots(value: Record<string, unknown>): GameSnapshot[] {

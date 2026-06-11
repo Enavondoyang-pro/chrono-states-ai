@@ -1,6 +1,7 @@
 import { initialCountries } from "../data/countries";
+import { resolvePresetById, type PlayablePreset } from "../data/customPresets";
+import { gamePresets } from "../data/presets";
 import {
-  getPresetById,
   getRelationToPlayer,
   getStatusFromRelation,
 } from "../data/presets";
@@ -8,21 +9,32 @@ import type {
   Country,
   CountryId,
   GameEvent,
-  GamePresetId,
   GameState,
+  PresetRef,
 } from "../types/game";
 
 export function createGameStateFromPreset(params: {
-  presetId: GamePresetId;
+  presetId: PresetRef;
   playerCountryId: CountryId;
 }): GameState {
-  const preset = getPresetById(params.presetId);
+  const preset = resolvePresetById(params.presetId, gamePresets);
 
-  if (!preset.playableCountries.includes(params.playerCountryId)) {
+  if (!preset) {
+    throw new Error("Preset не найден.");
+  }
+
+  return createGameStateFromPlayablePreset(preset, params.playerCountryId);
+}
+
+export function createGameStateFromPlayablePreset(
+  preset: PlayablePreset,
+  playerCountryId: CountryId
+): GameState {
+  if (!preset.playableCountries.includes(playerCountryId)) {
     throw new Error("Выбранная страна недоступна в этом preset.");
   }
 
-  const countries = bootstrapCountriesForPlayer(params.playerCountryId);
+  const countries = bootstrapCountriesForPlayer(playerCountryId);
   const openingEvents: GameEvent[] = [
     {
       id: `preset-${preset.id}-opening`,
@@ -35,7 +47,7 @@ export function createGameStateFromPreset(params: {
       id: `preset-${preset.id}-briefing`,
       turn: 1,
       title: "Брифинг руководства",
-      text: `${preset.worldContext} Вы играете за ${countries.find((country) => country.id === params.playerCountryId)?.name ?? "государство"}.`,
+      text: `${preset.worldContext} Вы играете за ${countries.find((country) => country.id === playerCountryId)?.name ?? "государство"}.`,
       tone: "good",
     },
   ];
@@ -45,9 +57,10 @@ export function createGameStateFromPreset(params: {
     year: preset.startingDate.year,
     date: { ...preset.startingDate },
     presetId: preset.id,
-    playerCountryId: params.playerCountryId,
+    playerCountryId,
     countries,
     worldDiplomacy: {},
+    mapOwnership: {},
     pendingActions: [],
     diplomaticChats: [],
     activeChatId: null,
